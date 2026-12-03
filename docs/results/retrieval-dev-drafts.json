@@ -1,0 +1,82 @@
+{
+  "run_at": "2026-12-03T10:29:05+00:00",
+  "files": [
+    "eval/golden/dev.jsonl"
+  ],
+  "embedding_model": "text-embedding-nomic-embed-text-v1.5",
+  "k": [
+    3,
+    5
+  ],
+  "scenarios": 6,
+  "summary": {
+    "tfidf": {
+      "hit@3": 0.6666666666666666,
+      "hit@5": 1.0
+    },
+    "vector": {
+      "hit@3": 1.0,
+      "hit@5": 1.0
+    },
+    "hybrid": {
+      "hit@3": 1.0,
+      "hit@5": 1.0
+    }
+  },
+  "rows": [
+    {
+      "id": "dev-01",
+      "request": "cand e cursul de algebra si in ce sala?",
+      "ranks": {
+        "tfidf": 4,
+        "vector": 1,
+        "hybrid": 1
+      }
+    },
+    {
+      "id": "dev-02",
+      "request": "who teaches our logic seminar and what time is it",
+      "ranks": {
+        "tfidf": 4,
+        "vector": 1,
+        "hybrid": 2
+      }
+    },
+    {
+      "id": "dev-03",
+      "request": "unde am lab de retele? sunt in 222/2",
+      "ranks": {
+        "tfidf": 1,
+        "vector": 1,
+        "hybrid": 1
+      }
+    },
+    {
+      "id": "dev-06",
+      "request": "I'm in 222/2 and the DB lab on monday ends at 8pm, too late for my bus. Can I go with 222/1 at 16 instead?",
+      "ranks": {
+        "tfidf": 1,
+        "vector": 1,
+        "hybrid": 1
+      }
+    },
+    {
+      "id": "dev-07",
+      "request": "the FP lab teacher from 911/2 said no to me joining, I'm 911/1. any other option so I don't have FP lab tuesday 10-12?",
+      "ranks": {
+        "tfidf": 3,
+        "vector": 2,
+        "hybrid": 2
+      }
+    },
+    {
+      "id": "dev-08",
+      "request": "vineri la 8 avem stat sau pfl? ca nu mai stiu",
+      "ranks": {
+        "tfidf": 1,
+        "vector": 1,
+        "hybrid": 1
+      }
+    }
+  ]
+}
