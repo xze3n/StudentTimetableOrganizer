@@ -4,6 +4,15 @@
 
 All expected answers refer to the frozen evaluation snapshot in `eval/snapshot/2026-1/` (2026–2027, semester I). Do not refresh those pages; add new cohort pages there if a scenario needs them.
 
+## Writing held-out scenarios
+
+`heldout-template.jsonl` has one fill-in line per category (it is not part of the dataset). Copy the line for your category into `heldout.jsonl`, replace every `<...>` and `ho-NN`, and run `python -m eval.golden eval/golden/heldout.jsonl`.
+
+- **Target:** 30 scenarios (`ho-01` … `ho-30`): 8 lookup, 6 extraction, 6 switching, 4 alternating weeks / unavailable, 6 missing context / nonexistent / infeasible.
+- **Cohorts in the snapshot:** Informatica romana years 1–3 (`I1`–`I3`, groups 211–216, 221–226, 231–236), Informatica engleza year 1 (`IE1`, groups 911–916), Inteligenta Artificiala engleza year 2 (`IA2`, groups 1021–1022).
+- Write them without looking at retrieval results, and never change prompts or retrieval settings because of a held-out result.
+- Get the exact course names from the snapshot, e.g. `python -m ingest.fetch 2026-2027 1 Informatica romana 2 --json out.json` (live site) or by opening the page in `eval/snapshot/2026-1/`.
+
 ## One scenario per line
 
 ```json

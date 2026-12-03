@@ -186,3 +186,11 @@ def test_evaluate_tfidf_only():
     assert result["scenarios"] == 3
     assert set(result["summary"]) == {"tfidf"}
     assert result["summary"]["tfidf"]["hit@5"] == 1.0
+
+
+def test_heldout_template_covers_every_category():
+    from eval.golden import CATEGORIES
+
+    rows = [json.loads(line) for line in open("eval/golden/heldout-template.jsonl", encoding="utf-8")]
+    assert {r["category"] for r in rows} == CATEGORIES
+    assert all(r["split"] == "heldout" for r in rows)
