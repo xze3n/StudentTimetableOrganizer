@@ -3,4 +3,7 @@ beautifulsoup4>=4.12
 scikit-learn>=1.4
 chromadb>=1.0
 openai>=1.40
+ortools>=9.10
+pydantic>=2.7
+mcp>=2.0
 pytest>=8.0
