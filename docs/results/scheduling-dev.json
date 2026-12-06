@@ -1,0 +1,73 @@
+{
+  "scenarios": 4,
+  "feasible": 4,
+  "valid": 4,
+  "mismatches": [],
+  "rows": [
+    {
+      "id": "dev-04",
+      "category": "extraction",
+      "expected_feasible": true,
+      "status": "ok",
+      "seconds": 0.03,
+      "valid": true,
+      "violations": [],
+      "changes": [
+        "Analiza matematica Seminar 211 [Tuesday 08:00-10:00] -> Analiza matematica Seminar 216 [Monday 10:00-12:00]",
+        "Arhitectura sistemelor de calcul Laborator 211/2 [Monday 18:00-20:00] / Arhitectura sistemelor de calcul Laborator 211/1 [Friday 14:00-16:00] -> Arhitectura sistemelor de calcul Laborator 213/1 [Thursday 18:00-20:00]",
+        "Arhitectura sistemelor de calcul Seminar 211 [Wednesday 08:00-10:00 (odd weeks)] -> Arhitectura sistemelor de calcul Seminar 215 [Thursday 14:00-16:00 (odd weeks)]"
+      ],
+      "preference_violations": [
+        2
+      ],
+      "matches_expected": true
+    },
+    {
+      "id": "dev-05",
+      "category": "extraction",
+      "expected_feasible": true,
+      "status": "ok",
+      "seconds": 0.03,
+      "valid": true,
+      "violations": [],
+      "changes": [
+        "Limba engleza Seminar 222 [Wednesday 12:00-14:00] -> Limba engleza Seminar 223 [Thursday 16:00-18:00]",
+        "Metode avansate de programare Seminar 222 [Wednesday 18:00-20:00] -> Metode avansate de programare Seminar 226 [Tuesday 18:00-20:00]",
+        "Programare logica si functionala Laborator 222/2 [Wednesday 08:00-10:00 (even weeks)] / Programare logica si functionala Laborator 222/1 [Wednesday 10:00-12:00 (even weeks)] -> Programare logica si functionala Laborator 223/1 [Monday 16:00-18:00 (even weeks)]"
+      ],
+      "preference_violations": [
+        4,
+        1
+      ],
+      "matches_expected": true
+    },
+    {
+      "id": "dev-06",
+      "category": "switching",
+      "expected_feasible": true,
+      "status": "ok",
+      "seconds": 0.03,
+      "valid": true,
+      "violations": [],
+      "changes": [
+        "Baze de date Laborator 222/2 [Monday 18:00-20:00] -> Baze de date Laborator 226/2 [Wednesday 14:00-16:00]"
+      ],
+      "preference_violations": [],
+      "matches_expected": true
+    },
+    {
+      "id": "dev-07",
+      "category": "switching",
+      "expected_feasible": true,
+      "status": "ok",
+      "seconds": 0.01,
+      "valid": true,
+      "violations": [],
+      "changes": [
+        "Fundamentele programarii Laborator 911/1 [Tuesday 10:00-12:00] -> Fundamentele programarii Laborator 914/2 [Wednesday 16:00-18:00]"
+      ],
+      "preference_violations": [],
+      "matches_expected": true
+    }
+  ]
+}
