@@ -49,6 +49,9 @@ All expected answers refer to the frozen evaluation snapshot in `eval/snapshot/2
 - Write requests the way students actually write: Romanian or English, abbreviations, no diacritics, typos.
 - Derive expected answers from the snapshot, not from memory. `python -m eval.golden` resolves every `activities` entry against the snapshot and fails if one matches no record or several.
 - Every scenario needs a `reviewer` different from its `author` before it counts.
+- Scheduling scenarios (`solve_timetable`) need `feasible` set to `true` or `false`, checked with `python -m eval.feasibility`. That checker shares no code with the solver, so the labels do not come from the system under test.
+- Put the subgroup in `expected.constraints.context` whenever the student states it ("I'm 1022/2").
+- Year 3 is mostly optional courses that overlap each other. A year-3 scheduling request must name the student's electives, and `expected.constraints.excluded_courses` then lists every other course in the year.
 - Planned split per category: see Milestone 2, section 4.
 
 ## Commands
@@ -56,4 +59,6 @@ All expected answers refer to the frozen evaluation snapshot in `eval/snapshot/2
 ```bash
 python -m eval.golden eval/golden/dev.jsonl        # check scenarios
 python -m eval.retrieval eval/golden/dev.jsonl     # Hit@k for TF-IDF, vector, hybrid
+python -m eval.feasibility eval/golden/heldout.jsonl  # check feasibility labels (independent of the solver)
+python -m eval.scheduling eval/golden/dev.jsonl    # solver + validator on dev scheduling scenarios
 ```
