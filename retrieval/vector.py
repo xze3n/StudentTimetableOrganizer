@@ -57,7 +57,7 @@ class LMStudioEmbedder:
 
     def available(self) -> bool:
         try:
-            self.client.models.list()
+            self.client.with_options(max_retries=0, timeout=2.0).models.list()
             return True
         except Exception:
             return False
