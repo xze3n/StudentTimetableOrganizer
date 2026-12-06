@@ -93,6 +93,14 @@ def problems(s: Scenario, seen_ids: set[str]) -> list[str]:
         p.append(f"expected.tool must be one of {sorted(TOOLS)}")
     if r.get("split") != "example" and (not r.get("reviewer") or r.get("reviewer") == r.get("author")):
         p.append("needs a reviewer other than the author")
+    feasible = s.expected.get("feasible")
+    if s.expected.get("tool") == "solve_timetable":
+        if not isinstance(feasible, bool):
+            p.append("scheduling scenarios need expected.feasible true or false")
+        if not s.expected.get("constraints"):
+            p.append("scheduling scenarios need expected.constraints")
+    elif feasible is not None:
+        p.append("expected.feasible must be null unless the tool is solve_timetable")
     for selector in s.expected.get("activities") or []:
         unknown = set(selector) - ACTIVITY_FIELDS
         if unknown:

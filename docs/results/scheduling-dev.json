@@ -7,7 +7,7 @@
     {
       "id": "dev-04",
       "category": "extraction",
-      "expected_feasible": null,
+      "expected_feasible": true,
       "status": "ok",
       "seconds": 0.03,
       "valid": true,
@@ -20,14 +20,14 @@
       "preference_violations": [
         2
       ],
-      "matches_expected": null
+      "matches_expected": true
     },
     {
       "id": "dev-05",
       "category": "extraction",
-      "expected_feasible": null,
+      "expected_feasible": true,
       "status": "ok",
-      "seconds": 0.02,
+      "seconds": 0.03,
       "valid": true,
       "violations": [],
       "changes": [
@@ -39,33 +39,33 @@
         4,
         1
       ],
-      "matches_expected": null
+      "matches_expected": true
     },
     {
       "id": "dev-06",
       "category": "switching",
-      "expected_feasible": null,
+      "expected_feasible": true,
       "status": "ok",
       "seconds": 0.03,
       "valid": true,
       "violations": [],
       "changes": [],
       "preference_violations": [],
-      "matches_expected": null
+      "matches_expected": true
     },
     {
       "id": "dev-07",
       "category": "switching",
-      "expected_feasible": null,
+      "expected_feasible": true,
       "status": "ok",
-      "seconds": 0.01,
+      "seconds": 0.03,
       "valid": true,
       "violations": [],
       "changes": [
         "Fundamentele programarii Laborator 911/1 [Tuesday 10:00-12:00] / Fundamentele programarii Laborator 911/2 [Tuesday 12:00-14:00] -> Fundamentele programarii Laborator 914/2 [Wednesday 16:00-18:00]"
       ],
       "preference_violations": [],
-      "matches_expected": null
+      "matches_expected": true
     }
   ]
 }

@@ -46,7 +46,7 @@ Exact filters (group, course, type, day, teacher) are applied first. With only f
 | dev-06 (222, Monday evening unavailable) | Valid. Own group kept, nothing on Monday evening. |
 | dev-07 (911, refused lab 911/2, Tuesday 10–12 unavailable) | Valid. The lab moved to 914/2. |
 
-Each of these schedules passed the validator, which proves the four requests are feasible. Their `feasible` field in `dev.jsonl` is still `null`, and the author or reviewer of each scenario can set it to `true`. We did not run the held-out scenarios: they are run once, on the frozen system, in Week 13.
+Each of these schedules passed the validator, which proves the four requests are feasible, so `expected.feasible` is now `true` for dev-04 to dev-07. The golden checker now requires `feasible` to be `true` or `false` for every `solve_timetable` scenario. It flags 14 held-out scenarios (ho-04 to ho-08, ho-14 to ho-17, ho-23 to ho-26, ho-28), which their authors label by hand from the snapshot pages. We did not run the held-out scenarios: they are run once, on the frozen system, in Week 13.
 
 ### Manual run over stdio
 
