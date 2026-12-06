@@ -49,7 +49,9 @@
       "seconds": 0.03,
       "valid": true,
       "violations": [],
-      "changes": [],
+      "changes": [
+        "Baze de date Laborator 222/2 [Monday 18:00-20:00] -> Baze de date Laborator 226/2 [Wednesday 14:00-16:00]"
+      ],
       "preference_violations": [],
       "matches_expected": true
     },
@@ -58,11 +60,11 @@
       "category": "switching",
       "expected_feasible": true,
       "status": "ok",
-      "seconds": 0.03,
+      "seconds": 0.01,
       "valid": true,
       "violations": [],
       "changes": [
-        "Fundamentele programarii Laborator 911/1 [Tuesday 10:00-12:00] / Fundamentele programarii Laborator 911/2 [Tuesday 12:00-14:00] -> Fundamentele programarii Laborator 914/2 [Wednesday 16:00-18:00]"
+        "Fundamentele programarii Laborator 911/1 [Tuesday 10:00-12:00] -> Fundamentele programarii Laborator 914/2 [Wednesday 16:00-18:00]"
       ],
       "preference_violations": [],
       "matches_expected": true

@@ -46,7 +46,22 @@ Exact filters (group, course, type, day, teacher) are applied first. With only f
 | dev-06 (222, Monday evening unavailable) | Valid. Own group kept, nothing on Monday evening. |
 | dev-07 (911, refused lab 911/2, Tuesday 10–12 unavailable) | Valid. The lab moved to 914/2. |
 
-Each of these schedules passed the validator, which proves the four requests are feasible, so `expected.feasible` is now `true` for dev-04 to dev-07. The golden checker now requires `feasible` to be `true` or `false` for every `solve_timetable` scenario. It flags 14 held-out scenarios (ho-04 to ho-08, ho-14 to ho-17, ho-23 to ho-26, ho-28), which their authors label by hand from the snapshot pages. We did not run the held-out scenarios: they are run once, on the frozen system, in Week 13.
+Each of these schedules passed the validator, which proves the four requests are feasible, so `expected.feasible` is now `true` for dev-04 to dev-07. The golden checker now requires `feasible` to be `true` or `false` for every `solve_timetable` scenario.
+
+### Labelling held-out feasibility
+
+We labelled the held-out scheduling scenarios with `eval/feasibility.py`, a backtracking search over the frozen snapshot that shares no code with the solver or the validator. That way the held-out labels do not come from the system they will measure. The checker agrees with the solver on all four dev scenarios.
+
+| Label | Scenarios |
+|---|---|
+| `true` (a valid schedule exists even when the student takes every course) | ho-06, ho-07, ho-14, ho-16, ho-17, ho-23, ho-24, ho-25, ho-26, ho-28 |
+| `false` (new) | ho-05: the only two *Bazele programarii logice si functionale* seminars (1021 odd weeks, 1022 even weeks) are both Thursday 18–20 |
+| `false` (confirmed) | ho-10, ho-20, ho-30 |
+| still open | ho-04, ho-08, ho-15 (year 3, see below) |
+
+We also added the subgroup to the expected structured request wherever the student states it (dev-06, dev-07, ho-06, ho-07, ho-08, ho-16, ho-17, ho-25, ho-26, ho-28, ho-30). The subgroup is part of the context, and the extraction step should produce it.
+
+**Year 3 (I3) depends on optional courses.** Ten I3 whole-year courses overlap each other (for example four lectures on Wednesday 08–10). Neither *Proiect de cercetare* lab slot works either: Thursday 08–10 overlaps the *Interactiunea om-calculator* lecture, and Thursday 16–18 overlaps the *Proiectarea produselor inovative* lab. So most of year 3 is electives, and as written, no I3 request has a valid schedule. Whether ho-04, ho-08 and ho-15 are feasible depends on courses the students never name, which the snapshot cannot settle.
 
 ### Manual run over stdio
 
