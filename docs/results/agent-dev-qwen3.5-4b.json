@@ -1,0 +1,222 @@
+{
+  "summary": {
+    "scenarios": 10,
+    "tool_accuracy": 1.0,
+    "valid_json_rate": 1.0,
+    "extraction_precision": 0.714,
+    "extraction_recall": 0.714,
+    "extraction_f1": 0.714,
+    "subgroup_accuracy": 1.0,
+    "citation_accuracy": 1.0,
+    "schedule_valid_rate": 1.0,
+    "feasibility_accuracy": 1.0,
+    "median_seconds": 24.99,
+    "total_seconds": 352.4,
+    "errors": []
+  },
+  "rows": [
+    {
+      "id": "dev-01",
+      "category": "lookup",
+      "expected_tool": "search_timetable",
+      "tool": "search_timetable",
+      "tool_ok": true,
+      "json_ok": true,
+      "action": "search",
+      "seconds": 28.71,
+      "llm_calls": 2,
+      "reply": "Algebra se află în curs marți de la ora 08:00-10:00, în sala C036. Profesorul este MODOI Gheorghe Ciprian.\n\nSources:\n[1] Thursday 08:00-10:00: Algebra (Curs, I1), room C036, Conf. MODOI Gheorghe Ciprian\nOfficial timetable: https://www.cs.ubbcluj.ro/files/orar/2026-1/tabelar/I1.html (snapshot 2026-1-I1-20261218T110510-882c1e-33250210, fetched 2026-12-18T11:05:10+00:00)",
+      "citations_ok": true,
+      "cited": [
+        "Algebra Curs I1"
+      ]
+    },
+    {
+      "id": "dev-02",
+      "category": "lookup",
+      "expected_tool": "search_timetable",
+      "tool": "search_timetable",
+      "tool_ok": true,
+      "json_ok": true,
+      "action": "search",
+      "seconds": 21.58,
+      "llm_calls": 2,
+      "reply": "The Logic Seminar is taught by Assistant Professor Anamaria Briciu on Thursdays from 12:00 to 14:00 in room C512.\n\nSources:\n[1] Thursday 12:00-14:00: Logica computationala (Seminar, 911), room C512, Asist. BRICIU Anamaria\nOfficial timetable: https://www.cs.ubbcluj.ro/files/orar/2026-1/tabelar/IE1.html (snapshot 2026-1-IE1-20261218T110539-85891a-039c4332, fetched 2026-12-18T11:05:39+00:00)",
+      "citations_ok": true,
+      "cited": [
+        "Logica computationala Seminar 911"
+      ]
+    },
+    {
+      "id": "dev-03",
+      "category": "lookup",
+      "expected_tool": "search_timetable",
+      "tool": "search_timetable",
+      "tool_ok": true,
+      "json_ok": true,
+      "action": "search",
+      "seconds": 24.99,
+      "llm_calls": 2,
+      "reply": "Lab-ul de rețele este în sala 222/2 (MOS-S15) la orele 12:00-14:00, joi, cu prof. Darius BUFNEA.\n\nSources:\n[1] Thursday 12:00-14:00: Retele de calculatoare (Laborator, 222/2), room MOS-S15, Conf. BUFNEA Darius\nOfficial timetable: https://www.cs.ubbcluj.ro/files/orar/2026-1/tabelar/I2.html (snapshot 2026-1-I2-20261218T110600-8bc5b5-286d8bc2, fetched 2026-12-18T11:06:00+00:00)",
+      "citations_ok": true,
+      "cited": [
+        "Retele de calculatoare Laborator 222/2"
+      ]
+    },
+    {
+      "id": "dev-04",
+      "category": "extraction",
+      "expected_tool": "solve_timetable",
+      "tool": "solve_timetable",
+      "tool_ok": true,
+      "json_ok": true,
+      "action": "solve",
+      "seconds": 22.85,
+      "llm_calls": 1,
+      "reply": "Monday 10:00-12:00: Analiza matematica (Seminar, 216), room C510, Drd. ARON Mihai Alexandru\nTuesday 14:00-16:00: Fundamentele programarii (Seminar, 211), room C510, Asist. BRICIU Anamaria\nTuesday 16:00-18:00: Logica computationala (Seminar, 211), room C512, Lect. POP Andreea\nTuesday 18:00-20:00: Fundamentele programarii (Laborator, 211/2), room DC501, Drd. SERBAN George Cristian\nWednesday 14:00-16:00: Algebra (Seminar, 211), room C510, Drd. RAFILIU Cristian\nWednesday 16:00-18:00: Analiza matematica (Curs, I1), room C036, Lect. BERINDE Stefan\nWednesday 18:00-20:00: Arhitectura sistemelor de calcul (Curs, I1), room C036, Lect. VANCEA Alexandru\nThursday 08:00-10:00: Algebra (Curs, I1), room C036, Conf. MODOI Gheorghe Ciprian\nThursday 10:00-12:00: Fundamentele programarii (Curs, I1), room C036, Prof. CZIBULA Istvan\nThursday 12:00-14:00: Logica computationala (Curs, I1), room C036, Lect. POP Andreea\nThursday 14:00-16:00, odd weeks: Arhitectura sistemelor de calcul (Seminar, 215), room C510, Drd. BOTA Daniel\nThursday 18:00-20:00: Arhitectura sistemelor de calcul (Laborator, 213/1), room MOS-S16, C.d.asociat SALCEDO-CABANILLAS BELLA-TERES\nFriday 08:00-09:00: Programare in C (Curs, I1), room C036, Lect. MIRCEA Ioan Gabriel\nFriday 10:00-12:00: Programare in C (Laborator, I1), room L402, Lect. MIRCEA Ioan Gabriel\nFriday 12:00-14:00: Psihologie educationala (Curs, I1), room 2/I, Lect. DUMULESCU Daniela\nFriday 14:00-16:00: Psihologie educationala (Seminar, I1), room 2/I, Lect. DUMULESCU Daniela\n\nChanges from your own group's timetable:\n- Analiza matematica Seminar 211 [Tuesday 08:00-10:00] -> Analiza matematica Seminar 216 [Monday 10:00-12:00]\n- Arhitectura sistemelor de calcul Laborator 211/1 [Friday 14:00-16:00] / Arhitectura sistemelor de calcul Laborator 211/2 [Monday 18:00-20:00] -> Arhitectura sistemelor de calcul Laborator 213/1 [Thursday 18:00-20:00]\n- Arhitectura sistemelor de calcul Seminar 211 [Wednesday 08:00-10:00 (odd weeks)] -> Arhitectura sistemelor de calcul Seminar 215 [Thursday 14:00-16:00 (odd weeks)]\nThese are timetable alternatives from the official records, not approvals: ask the teachers before joining another group.\nPreference {'priority': 1, 'type': 'not_before', 'time': '10:00'}: missed 2 time(s)\nValidated against snapshot 2026-1-I1-20261218T110510-882c1e-33250210 (https://www.cs.ubbcluj.ro/files/orar/2026-1/tabelar/I1.html).",
+      "expected_items": [
+        "('pref_not_before', None, '10:00')",
+        "('unavailable', 'Monday', '18:00', '24:00')"
+      ],
+      "got_items": [
+        "('pref_not_before', None, '10:00')",
+        "('unavailable', 'Monday', '18:00', '24:00')"
+      ],
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "subgroup_ok": true,
+      "solve_status": "ok",
+      "schedule_valid": true,
+      "feasible_ok": true
+    },
+    {
+      "id": "dev-05",
+      "category": "extraction",
+      "expected_tool": "solve_timetable",
+      "tool": "solve_timetable",
+      "tool_ok": true,
+      "json_ok": true,
+      "action": "solve",
+      "seconds": 46.85,
+      "llm_calls": 1,
+      "reply": "Monday 08:00-10:00: Metode avansate de programare (Laborator, 222/1), room MOS-S15, C.d.asociat SURDU Rares-Tudor\nMonday 10:00-12:00: Programare logica si functionala (Curs, I2), room 2/I, Prof. CZIBULA Gabriela\nMonday 12:00-14:00: Probabilitati si statistica (Curs, I2), room 2/I, Conf. LISEI Hannelore\nMonday 14:00-16:00: Limba engleza (Seminar, 225), room 5/I, C.d.asociat POPESCU Raluca\nMonday 16:00-18:00, even weeks: Programare logica si functionala (Laborator, 223/1), room L439, Drd. MALI Imre\nMonday 18:00-20:00: Baze de date (Laborator, 222/2), room DC503, C.d.asociat IOAN Bogdan\nTuesday 08:00-10:00: Baze de date (Curs, I2), room 2/I, Conf. SUCIU Dan Mircea\nTuesday 16:00-18:00, odd weeks: Baze de date (Seminar, 222), room L001, Lect. ANDOR Camelia\nTuesday 18:00-20:00: Metode avansate de programare (Seminar, 226), room L001, Drd. LIMBOI Sergiu\nThursday 08:00-10:00: Retele de calculatoare (Curs, I2), room 2/I, Conf. BUFNEA Darius\nThursday 12:00-14:00: Retele de calculatoare (Laborator, 222/2), room MOS-S15, Conf. BUFNEA Darius\nThursday 14:00-16:00: Metode avansate de programare (Curs, I2), room 2/I, Conf. SERBAN Camelia\nFriday 08:00-10:00, even weeks: Probabilitati si statistica (Seminar, 222), room A313, Lect. IANCU Mihai\nFriday 08:00-10:00, odd weeks: Programare logica si functionala (Seminar, 222), room C512, Asist. ALBU Alexandra\nFriday 10:00-12:00, even weeks: Probabilitati si statistica (Laborator, 222/2), room MOS-S15, Asist. MALINA Andra\nFriday 12:00-14:00: Teoria si metodologia instruirii. Teoria si metodologia evaluarii (Curs, I2), room 5/I, Lect. CATALANO Constantina\nFriday 14:00-16:00: Teoria si metodologia instruirii. Teoria si metodologia evaluarii (Seminar, I2), room 6/II, C.d.asociat Coste Monica\n\nChanges from your own group's timetable:\n- Limba engleza Seminar 222 [Wednesday 12:00-14:00] -> Limba engleza Seminar 225 [Monday 14:00-16:00]\n- Metode avansate de programare Seminar 222 [Wednesday 18:00-20:00] -> Metode avansate de programare Seminar 226 [Tuesday 18:00-20:00]\n- Programare logica si functionala Laborator 222/2 [Wednesday 08:00-10:00 (even weeks)] / Programare logica si functionala Laborator 222/1 [Wednesday 10:00-12:00 (even weeks)] -> Programare logica si functionala Laborator 223/1 [Monday 16:00-18:00 (even weeks)]\nThese are timetable alternatives from the official records, not approvals: ask the teachers before joining another group.\nPreference {'priority': 1, 'type': 'fewer_days'}: missed 4 time(s)\nPreference {'priority': 2, 'type': 'free_day', 'day': 'Friday'}: missed 1 time(s)\nValidated against snapshot 2026-1-I2-20261218T110600-8bc5b5-286d8bc2 (https://www.cs.ubbcluj.ro/files/orar/2026-1/tabelar/I2.html).",
+      "expected_items": [
+        "('pref_fewer_days',)",
+        "('pref_free_day', 'Friday')"
+      ],
+      "got_items": [
+        "('pref_fewer_days',)",
+        "('pref_free_day', 'Friday')"
+      ],
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "subgroup_ok": true,
+      "solve_status": "ok",
+      "schedule_valid": true,
+      "feasible_ok": true
+    },
+    {
+      "id": "dev-06",
+      "category": "switching",
+      "expected_tool": "solve_timetable",
+      "tool": "solve_timetable",
+      "tool_ok": true,
+      "json_ok": true,
+      "action": "solve",
+      "seconds": 121.32,
+      "llm_calls": 1,
+      "reply": "Monday 10:00-12:00: Programare logica si functionala (Curs, I2), room 2/I, Prof. CZIBULA Gabriela\nMonday 12:00-14:00: Probabilitati si statistica (Curs, I2), room 2/I, Conf. LISEI Hannelore\nMonday 18:00-20:00: Baze de date (Laborator, 222/2), room DC503, C.d.asociat IOAN Bogdan\nTuesday 08:00-10:00: Baze de date (Curs, I2), room 2/I, Conf. SUCIU Dan Mircea\nTuesday 16:00-18:00, odd weeks: Baze de date (Seminar, 222), room L001, Lect. ANDOR Camelia\nTuesday 18:00-20:00: Metode avansate de programare (Laborator, 222/2), room DC505, C.d.asociat SARMASAN Andrei\nWednesday 08:00-10:00, even weeks: Programare logica si functionala (Laborator, 222/2), room DC404, Drd. DRAGOMIR Manuel\nWednesday 12:00-14:00: Limba engleza (Seminar, 222), room A313, Lect. ZGLOBIU Octavia\nWednesday 18:00-20:00: Metode avansate de programare (Seminar, 222), room C510, C.d.asociat SURDU Rares-Tudor\nThursday 08:00-10:00: Retele de calculatoare (Curs, I2), room 2/I, Conf. BUFNEA Darius\nThursday 12:00-14:00: Retele de calculatoare (Laborator, 222/2), room MOS-S15, Conf. BUFNEA Darius\nThursday 14:00-16:00: Metode avansate de programare (Curs, I2), room 2/I, Conf. SERBAN Camelia\nFriday 08:00-10:00, even weeks: Probabilitati si statistica (Seminar, 222), room A313, Lect. IANCU Mihai\nFriday 08:00-10:00, odd weeks: Programare logica si functionala (Seminar, 222), room C512, Asist. ALBU Alexandra\nFriday 10:00-12:00, even weeks: Probabilitati si statistica (Laborator, 222/2), room MOS-S15, Asist. MALINA Andra\nFriday 12:00-14:00: Teoria si metodologia instruirii. Teoria si metodologia evaluarii (Curs, I2), room 5/I, Lect. CATALANO Constantina\nFriday 14:00-16:00: Teoria si metodologia instruirii. Teoria si metodologia evaluarii (Seminar, I2), room 6/II, C.d.asociat Coste Monica\nValidated against snapshot 2026-1-I2-20261218T110600-8bc5b5-286d8bc2 (https://www.cs.ubbcluj.ro/files/orar/2026-1/tabelar/I2.html).",
+      "expected_items": [
+        "('unavailable', 'Monday', '18:00', '24:00')"
+      ],
+      "got_items": [
+        "('unavailable', 'Monday', '20:00', '24:00')"
+      ],
+      "tp": 0,
+      "fp": 1,
+      "fn": 1,
+      "subgroup_ok": true,
+      "solve_status": "ok",
+      "schedule_valid": true,
+      "feasible_ok": true
+    },
+    {
+      "id": "dev-07",
+      "category": "switching",
+      "expected_tool": "solve_timetable",
+      "tool": "solve_timetable",
+      "tool_ok": true,
+      "json_ok": true,
+      "action": "solve",
+      "seconds": 24.94,
+      "llm_calls": 1,
+      "reply": "Monday 08:00-10:00: Algebra (Seminar, 911), room DC401, Asist. MICU Tudor\nMonday 10:00-12:00, odd weeks: Arhitectura sistemelor de calcul (Seminar, 911), room C512, Conf. CRISTEA Diana\nMonday 14:00-16:00: Logica computationala (Seminar, 912), room C512, Asist. BRICIU Anamaria\nWednesday 08:00-10:00: Algebra (Curs, IE1), room C036, Prof. CRIVEI Septimiu\nWednesday 10:00-12:00: Logica computationala (Curs, IE1), room C036, Conf. LUPEA Mihaiela\nWednesday 12:00-14:00: Fundamentele programarii (Laborator, 915/1), room L002, Drd. NADEJDE Camelia\nWednesday 18:00-20:00: Arhitectura sistemelor de calcul (Laborator, 915/1), room L402, C.d.asociat BRAD Cristian\nThursday 12:00-14:00: Analiza matematica (Seminar, 914), room DC405, Lect. NECHITA Mihai\nThursday 14:00-16:00: Analiza matematica (Curs, IE1), room C036, Lect. NECHITA Mihai\nThursday 16:00-18:00: Arhitectura sistemelor de calcul (Curs, IE1), room C036, Conf. SUCIU Mihai\nThursday 18:00-20:00: Fundamentele programarii (Curs, IE1), room C036, Conf. MOLNAR Arthur\nFriday 08:00-09:00: Programare in C (Curs, IE1), room C036, Lect. MIRCEA Ioan Gabriel\nFriday 10:00-12:00: Fundamentele programarii (Seminar, 913), room C510, Lect. POP Andreea\nFriday 12:00-14:00: Psihologie educationala (Curs, IE1), room 2/I, Lect. DUMULESCU Daniela\nFriday 14:00-16:00: Psihologie educationala (Seminar, IE1), room 2/I, Lect. DUMULESCU Daniela\nFriday 16:00-18:00: Programare in C (Laborator, IE1), room L402, Lect. MIRCEA Ioan Gabriel\n\nChanges from your own group's timetable:\n- Analiza matematica Seminar 911 [Tuesday 14:00-16:00] -> Analiza matematica Seminar 914 [Thursday 12:00-14:00]\n- Arhitectura sistemelor de calcul Laborator 911/1 [Tuesday 12:00-14:00] -> Arhitectura sistemelor de calcul Laborator 915/1 [Wednesday 18:00-20:00]\n- Fundamentele programarii Laborator 911/1 [Tuesday 10:00-12:00] -> Fundamentele programarii Laborator 915/1 [Wednesday 12:00-14:00]\n- Fundamentele programarii Seminar 911 [Tuesday 08:00-10:00] -> Fundamentele programarii Seminar 913 [Friday 10:00-12:00]\n- Logica computationala Seminar 911 [Thursday 12:00-14:00] -> Logica computationala Seminar 912 [Monday 14:00-16:00]\nThese are timetable alternatives from the official records, not approvals: ask the teachers before joining another group.\nPreference {'priority': 1, 'type': 'free_day', 'day': 'Tuesday'}: kept\nValidated against snapshot 2026-1-IE1-20261218T110539-85891a-039c4332 (https://www.cs.ubbcluj.ro/files/orar/2026-1/tabelar/IE1.html).",
+      "expected_items": [
+        "('refused_alternative', 'fundamentele programarii', 'Laborator', '911', '2')",
+        "('unavailable', 'Tuesday', '10:00', '12:00')"
+      ],
+      "got_items": [
+        "('pref_free_day', 'Tuesday')",
+        "('refused_alternative', 'fundamentele programarii', 'Laborator', '911', '2')"
+      ],
+      "tp": 1,
+      "fp": 1,
+      "fn": 1,
+      "subgroup_ok": true,
+      "solve_status": "ok",
+      "schedule_valid": true,
+      "feasible_ok": true
+    },
+    {
+      "id": "dev-08",
+      "category": "alternating_weeks",
+      "expected_tool": "search_timetable",
+      "tool": "search_timetable",
+      "tool_ok": true,
+      "json_ok": true,
+      "action": "search",
+      "seconds": 26.14,
+      "llm_calls": 2,
+      "reply": "În săptămânile impare (odd weeks) este Programare logica si functionala (PLF), iar în săptămânile pare (even weeks) este Probabilitati si statistica (Statistica).\n\nSources:\n[1] Friday 08:00-10:00, even weeks: Probabilitati si statistica (Seminar, 222), room A313, Lect. IANCU Mihai\n[2] Friday 08:00-10:00, odd weeks: Programare logica si functionala (Seminar, 222), room C512, Asist. ALBU Alexandra\nOfficial timetable: https://www.cs.ubbcluj.ro/files/orar/2026-1/tabelar/I2.html (snapshot 2026-1-I2-20261218T110600-8bc5b5-286d8bc2, fetched 2026-12-18T11:06:00+00:00)",
+      "citations_ok": true,
+      "cited": [
+        "Probabilitati si statistica Seminar 222",
+        "Programare logica si functionala Seminar 222"
+      ]
+    },
+    {
+      "id": "dev-09",
+      "category": "missing_context",
+      "expected_tool": "none",
+      "tool": "none",
+      "tool_ok": true,
+      "json_ok": true,
+      "action": "clarify",
+      "seconds": 13.58,
+      "llm_calls": 1,
+      "reply": "To answer that from the official timetable I need your specialization (e.g. Informatica), teaching language, year of study."
+    },
+    {
+      "id": "dev-10",
+      "category": "nonexistent",
+      "expected_tool": "search_timetable",
+      "tool": "search_timetable",
+      "tool_ok": true,
+      "json_ok": true,
+      "action": "search",
+      "seconds": 21.43,
+      "llm_calls": 2,
+      "reply": "Nu există activitate de seminar pentru Machine Learning în programul oficial prezentat.",
+      "citations_ok": true,
+      "cited": []
+    }
+  ],
+  "model": "qwen3.5-4b",
+  "retriever": "hybrid",
+  "files": [
+    "eval/golden/dev.jsonl"
+  ],
+  "run_at": "2026-12-18T11:11:02+00:00"
+}
