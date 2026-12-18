@@ -257,10 +257,24 @@ Our retrieval unit is one complete official timetable activity: activity type, c
 - **Keyword baseline:** TF-IDF. Timetable questions are full of exact tokens (group numbers like "214", room codes, teacher names) that keyword search matches well and embeddings tend to blur.
 - **Hybrid search:** we combine the TF-IDF and vector rankings with reciprocal rank fusion. We expect this to be the best default, because questions mix exact tokens with paraphrases ("the databases lab" vs. "Baze de date, Laborator").
 - **Why k = 3:** one activity record is about 40 tokens, and a lookup usually targets one or a few activities. A small k keeps the prompt focused; we measure Hit@3 and Hit@5 and will raise k only if recall requires it.
-- **Default answer flow:** basic RAG. We retrieve the timetable evidence, then ask Qwen to answer only from those records and cite them.
+- **Default answer flow:** basic RAG. We retrieve the timetable evidence, Qwen picks the numbered records that answer the question and may add one short note (for example that two seminars alternate weeks), and Python writes the day, time, room and teacher of each cited record. Until Week 12 Qwen wrote the whole answer, and on the development set it sometimes put a wrong day or time next to a correct citation.
 - **Comparison flow:** corrective RAG. If the retrieved evidence looks insufficient, the agent rewrites the query and retries retrieval once. If the evidence still does not support an answer, the assistant says the timetable does not answer the question.
 
 We will compare TF-IDF, vector and hybrid retrieval, and basic RAG against the one-retry corrective variant, all on the same questions and snapshot. Corrective RAG is an experiment rather than the default path, so we count its extra model call and search in the latency and call-count results. If time allows, we will also try HyDE, although we expect little gain because the records are short and structured.
+
+#### Week 12 result: basic vs. corrective RAG
+
+Five development lookups are too few to compare two answer flows, so we also generated 30 lookup questions from the frozen snapshot (`python -m eval.lookups`). Each of the five golden-set cohorts gets 4 questions about one of its group's activities and 2 about a course from another year, which its timetable does not have. The questions use lower-case, sometimes shortened course names, as students type them. Both variants ran with Qwen 3.5 4B and hybrid retrieval on the same questions and snapshot (`docs/results/rag-*.json`):
+
+| | Basic, dev (5 lookups) | Corrective, dev | Basic, generated (30) | Corrective, generated |
+|---|---|---|---|---|
+| Lookups citing the right records | 100% | 100% | 90% | 90% |
+| Answers with no unsupported claim | 100% | 100% | 100% | 100% |
+| Lookups that searched a second time | 0% | 20% | 0% | 27% |
+| Model calls per lookup | 2.0 | 2.2 | 2.0 | 2.27 |
+| Median seconds per lookup | 17 | 18 | 20 | 30 |
+
+**We keep basic RAG.** Corrective RAG cost a second search on a quarter of the generated questions and 10 more seconds per lookup, and it fixed nothing. All 20 questions about existing activities were already answered correctly. Both variants failed on the same 3 of the 10 questions about missing courses, where Qwen cited a course with a similar name ("calcul afectiv" → Retele de calculatoare). In two of them the grading step judged that wrong record sufficient, and in the third it searched again but still cited the wrong course. The grader is the same small model that made the mistake. We report this closest-match error as a known limit.
 
 ### 5.3 Evidence and citations
 
@@ -276,14 +290,27 @@ Qwen interprets the student's messages and explains the results. Around it, the 
 2. decides when to ask a clarifying question (unclear wording, or hard constraint vs. preference);
 3. validates Qwen's structured output;
 4. chooses which MCP tool to call: a lookup goes to `search_timetable`, a scheduling request to `solve_timetable` (which runs the validator before it returns; `validate_timetable` checks any other proposed schedule), and a request to reload the timetable to `fetch_timetable`. Once the context is known, every turn starts with `fetch_timetable`, which reads the cached snapshot and gives Qwen the official course and group names;
-5. presents search results only together with their timetable evidence;
+5. presents search results only together with their timetable evidence: Qwen picks the records, and Python writes their day, time, room and teacher;
 6. presents a proposed schedule only after validation succeeds.
 
 In the first version we use a simple Python request/tool loop with a command-line chat. We do not use LangGraph and we do not store long-term student profiles: context and refusals last for the current conversation only.
 
+### 6.2 MCP tool contracts
+
+We expose the tools through a local Python MCP server over stdio. Tool inputs and outputs are structured and validated before Python reads or changes any local data.
+
+| Tool | Input | Output | Purpose |
+|---|---|---|---|
+| `fetch_timetable` | `academic_year`, `semester`, `specialization`, `teaching_language`, `study_year`, optional `refresh` | source URL, fetch time, snapshot ID, record count, cache/error status | Load the requested semester and all groups in the student's context. |
+| `search_timetable` | question, student context, optional exact filters | up to 3 semantic records or all exact filter matches, each with citation metadata | Answer a timetable question with evidence. |
+| `solve_timetable` | context, hard constraints, ranked preferences, refused alternatives | one best proposed schedule, preference score, snapshot ID, or infeasibility details | Turn the interpreted preferences into a solver result. |
+| `validate_timetable` | proposed activity IDs, context, snapshot ID | validity, violations, and verified snapshot ID | Check the proposed schedule against the official timetable. |
+
+The solver reads all eligible activities directly from SQLite. The top-3 limit applies only to answering questions with RAG, never to building or validating a schedule.
+
 ### 6.3 Workflow: one request from input to response
 
-Every message goes through the same decisions. Qwen only interprets the message and words the answer; Python makes every check and calls the tools.
+Every message goes through the same decisions. Qwen only interprets the message, picks the records that answer a lookup and writes short notes; Python makes every check, calls the tools and writes every timetable fact.
 
 ```mermaid
 flowchart TD
@@ -299,8 +326,8 @@ flowchart TD
     Ctx -- no --> AskCtx([Ask for the missing fields])
     Ctx -- yes --> Which{"Which tool"}
     Which -- search --> Search["MCP search_timetable<br/>exact filters, then top 3 hybrid"]
-    Search --> Answer["Qwen answers only from the<br/>numbered records and cites them"]
-    Answer --> Cite([Answer + cited records +<br/>source URL and snapshot])
+    Search --> Answer["Qwen picks the numbered records<br/>that answer it, or none"]
+    Answer --> Cite([Python writes each cited record:<br/>day, time, room, teacher +<br/>source URL and snapshot])
     Which -- solve --> Req{"Request passes the<br/>pydantic schema?"}
     Req -- "no: show Qwen its answer<br/>and the errors, retry once" --> Req
     Req -- "still no" --> AskFix([Ask the student to rephrase])
@@ -343,19 +370,6 @@ sequenceDiagram
     A-->>S: Timetable by day, the 3 changes (alternatives, not approvals),<br/>"not before 10" missed twice (fixed 08:00 lectures), snapshot and source
 ```
 
-### 6.2 MCP tool contracts
-
-We expose the tools through a local Python MCP server over stdio. Tool inputs and outputs are structured and validated before Python reads or changes any local data.
-
-| Tool | Input | Output | Purpose |
-|---|---|---|---|
-| `fetch_timetable` | `academic_year`, `semester`, `specialization`, `teaching_language`, `study_year`, optional `refresh` | source URL, fetch time, snapshot ID, record count, cache/error status | Load the requested semester and all groups in the student's context. |
-| `search_timetable` | question, student context, optional exact filters | up to 3 semantic records or all exact filter matches, each with citation metadata | Answer a timetable question with evidence. |
-| `solve_timetable` | context, hard constraints, ranked preferences, refused alternatives | one best proposed schedule, preference score, snapshot ID, or infeasibility details | Turn the interpreted preferences into a solver result. |
-| `validate_timetable` | proposed activity IDs, context, snapshot ID | validity, violations, and verified snapshot ID | Check the proposed schedule against the official timetable. |
-
-The solver reads all eligible activities directly from SQLite. The top-3 limit applies only to answering questions with RAG, never to building or validating a schedule.
-
 ## 7. Model choices
 
 | Role | Choice | Reason |
@@ -396,6 +410,8 @@ We ran all three candidates through the full agent (interpretation, MCP tools, a
 
 Extraction F1 is below the 0.85 we set for considering fine-tuning. In Week 12 we work on the prompt with the development scenarios. We will decide on LoRA only if F1 is still low on a larger set of synthetic requests, because 7 constraints are too few to justify fine-tuning.
 
+**Week 12 follow-up.** Extra rules in the prompt did not change the two wrong extractions, but one more worked example did. The example uses a made-up group and course, and shows a class that ends too late becoming an unavailable block from the class's start, next to a refused group. Development extraction F1 is now 1.00 (7 of 7 constraints). These scenarios are the ones we tuned on, so only the held-out run can show whether the example generalizes. We are not fine-tuning. The prompts and settings are frozen in `eval/frozen.json`.
+
 ## 8. Experiments and evaluation
 
 | Experiment | Method | Measures |
@@ -435,7 +451,8 @@ By Sunday 20 Dec 2026, 23:59, the repository will contain, each developed in its
 - `solver/` and `validator/`: the CP-SAT model and the independent validator, with unit tests for overlaps, alternating weeks, refusals and infeasible cases.
 - `mcp_server/`: the four tools, runnable over stdio, plus the command-line chat agent.
 - `eval/golden/`: all 40 reviewed scenarios, with the development/held-out split.
-- `docs/results/`: model-comparison and retrieval tables on the development set.
+- `docs/results/`: model-comparison, retrieval and RAG tables on the development set.
+- `eval/frozen.json`: the frozen settings and the hashes of every file on the app path; a test fails if any of them changes before the held-out run.
 
 In Weeks 13–14 we only add the held-out run, the error analysis, the optional calendar export and the presentation.
 

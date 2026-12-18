@@ -55,9 +55,16 @@ python -m eval.golden eval/golden/dev.jsonl eval/golden/heldout.jsonl   # check 
 python -m eval.retrieval eval/golden/dev.jsonl --k 3 5    # retrieval Hit@k (TF-IDF, vector, hybrid)
 python -m eval.scheduling eval/golden/dev.jsonl           # solver + validator on scheduling scenarios
 python -m eval.agent eval/golden/dev.jsonl --model qwen3.5-4b   # end-to-end agent (needs LM Studio)
+python -m eval.agent eval/synthetic/lookups.jsonl --rag corrective   # RAG experiment on generated lookups
+python -m eval.lookups                                    # regenerate those 30 lookups (fixed seed)
+python -m eval.freeze --check                             # does the app path still match the freeze?
 ```
 
-The evaluation runs on a frozen snapshot of the official pages (`eval/snapshot/2026-1/`), never on the live site. The held-out scenarios are run once, in Week 13, on the frozen system.
+The evaluation runs on a frozen snapshot of the official pages (`eval/snapshot/2026-1/`), never on the live site. The prompts, settings and app-path code are frozen in `eval/frozen.json`. The held-out scenarios are run once, in Week 13, on the frozen system:
+
+```bash
+python -m eval.agent eval/golden/heldout.jsonl --i-am-week-13 --out docs/results/agent-heldout.json
+```
 
 ## Layout
 
