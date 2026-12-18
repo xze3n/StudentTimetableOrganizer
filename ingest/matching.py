@@ -16,7 +16,10 @@ LANGUAGE_ALIASES = {
     "hungarian": "maghiara",
     "german": "germana",
 }
-SPECIALIZATION_ALIASES = {"computer science": "informatica"}
+SPECIALIZATION_ALIASES = {
+    "computer science": "informatica",
+    "artificial intelligence": "inteligenta artificiala",
+}
 
 
 def normalize(text: str) -> str:
