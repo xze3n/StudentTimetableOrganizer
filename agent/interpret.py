@@ -119,6 +119,16 @@ EXAMPLES = [
          "excluded_courses": [], "message": None},
     ),
     (
+        "I'm in 914/2. The OOP seminar on Thursday ends at 20:00, too late for my last train. "
+        "The 913 seminar teacher already said no. Any other group so I'm not there Thursday 18-20?",
+        {"action": "solve", "context": {"specialization": None, "teaching_language": None, "study_year": None, "group": "914", "subgroup": "2"},
+         "question": "", "course": None, "activity_type": None, "day": None,
+         "hard_constraints": [
+             {"type": "unavailable", "day": "Thursday", "from": "18:00", "to": "24:00", "course": None, "activity_type": None, "group": None, "subgroup": None},
+             {"type": "refused_alternative", "day": None, "from": None, "to": None, "course": "Programare orientata obiect", "activity_type": "Seminar", "group": "913", "subgroup": None}],
+         "preferences": [], "excluded_courses": [], "message": None},
+    ),
+    (
         "cine tine laboratorul de algoritmi si in ce sala?",
         {"action": "search", "context": {"specialization": None, "teaching_language": None, "study_year": None, "group": None, "subgroup": None},
          "question": "Algoritmi Laborator profesor sala", "course": "Algoritmi", "activity_type": "Laborator", "day": None,

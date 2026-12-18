@@ -4,6 +4,7 @@ The MCP tools are real and read the frozen evaluation snapshot.
 """
 
 import asyncio
+import json
 from datetime import date
 
 import pytest
@@ -12,7 +13,7 @@ from mcp.client import Client
 from agent.agent import Agent, current_semester, mcp_caller
 from agent.interpret import SCHEMA
 from agent.llm import CallStats
-from eval.agent import items, saved_pages
+from eval.agent import items, saved_pages, unsupported_claims
 from ingest.store import TimetableStore
 from mcp_server import server
 from mcp_server.tools import Toolbox
@@ -60,10 +61,10 @@ def frozen_tools(monkeypatch):
     monkeypatch.setattr(server, "_toolbox", tb)
 
 
-def run(llm, messages, context=CTX):
+def run(llm, messages, context=CTX, rag="basic"):
     async def go():
         async with Client(server.mcp) as client:
-            ag = Agent(mcp_caller(client), llm, context=dict(context))
+            ag = Agent(mcp_caller(client), llm, context=dict(context), rag=rag)
             return ag, [await ag.turn(m) for m in messages]
 
     return asyncio.run(go())
@@ -88,23 +89,26 @@ def test_lookup_is_answered_from_cited_records():
     llm = ScriptedLLM(
         interp("search", context={"subgroup": "2"}, question="Retele de calculatoare Laborator",
                course="Retele de calculatoare", activity_type="Laborator"),
-        {"answer": "Joi 12-14, sala MOS-S15.", "cited": [1, 7]},  # 7 does not exist: ignored
+        {"language": "ro", "note": "Marti, de fapt.", "cited": [1, 7]},  # 7 does not exist: ignored
     )
     ag, [t] = run(llm, ["unde am lab de retele? sunt in 222/2"])
     assert t.tool == "search_timetable" and ag.context["subgroup"] == "2"
     search = next(c for c in t.tool_calls if c["tool"] == "search_timetable")
     assert search["args"]["subgroup"] == "2" and search["args"]["course"] == "Retele de calculatoare"
     assert [a["formation"] for a in t.cited] == ["222/2"]
-    assert "Sources:" in t.reply and "I2.html" in t.reply and "snapshot" in t.reply
+    assert "I2.html" in t.reply and "snapshot" in t.reply and "Orar oficial" in t.reply
+    # the facts are written from the record, in Romanian; the model's note is kept apart
+    assert "[1] Joi 12:00-14:00: Retele de calculatoare (Laborator, 222/2), sala MOS-S15" in t.reply
+    assert t.answer_note == "Marti, de fapt."
 
 
 def test_unknown_course_is_not_used_as_filter_and_nothing_is_cited():
     llm = ScriptedLLM(interp("search", question="machine learning seminar", course="Machine Learning"),
-                      {"answer": "Nu exista un seminar de machine learning in orar.", "cited": []})
+                      {"language": "ro", "note": "Nu exista un seminar de machine learning.", "cited": []})
     _, [t] = run(llm, ["de la ce ora e seminarul de machine learning?"])
     search = next(c for c in t.tool_calls if c["tool"] == "search_timetable")
     assert "course" not in search["args"]
-    assert t.cited == [] and "Sources" not in t.reply
+    assert t.cited == [] and t.reply.startswith("Orarul oficial nu are")
 
 
 def test_invalid_request_is_repaired_once_then_solved_and_validated():
@@ -178,3 +182,58 @@ def test_unknown_course_names_are_repaired_and_spelling_made_official():
     assert t.json_retries == 1 and "not in the student's timetable" in llm.prompts[1][1][-1]["content"]
     assert t.request["hard_constraints"][0]["course"] == "Baze de date"
     assert t.result["status"] == "ok"
+
+
+def grade(sufficient, cited=(), better_query="", language="ro"):
+    return {"sufficient": sufficient, "language": language, "note": "", "cited": list(cited),
+            "better_query": better_query}
+
+
+def test_corrective_rag_answers_directly_when_the_records_suffice():
+    llm = ScriptedLLM(interp("search", question="Baze de date Laborator", course="Baze de date",
+                             activity_type="Laborator"), grade(True, [1]))
+    _, [t] = run(llm, ["cand am lab de baze de date?"], rag="corrective")
+    assert not t.corrected and t.cited and t.llm_calls == 2
+    assert sum(c["tool"] == "search_timetable" for c in t.tool_calls) == 1
+
+
+def test_corrective_rag_retries_once_without_filters():
+    llm = ScriptedLLM(interp("search", question="lab", activity_type="Seminar", day="Saturday"),
+                      grade(False, better_query="Baze de date Laborator 222"),
+                      {"language": "ro", "note": "", "cited": [1]})
+    _, [t] = run(llm, ["cand am lab de baze de date?"], rag="corrective")
+    searches = [c for c in t.tool_calls if c["tool"] == "search_timetable"]
+    assert t.corrected and len(searches) == 2 and t.llm_calls == 3
+    assert searches[1]["args"]["question"] == "Baze de date Laborator 222"
+    assert "day" not in searches[1]["args"] and "activity_type" not in searches[1]["args"]
+    assert t.cited and "[1] Luni" in t.reply
+
+
+def test_corrective_rag_says_not_found_when_the_retry_cites_nothing():
+    llm = ScriptedLLM(interp("search", question="machine learning seminar"),
+                      grade(False, better_query="Machine learning Seminar"),
+                      {"language": "en", "note": "", "cited": []})
+    _, [t] = run(llm, ["de la ce ora e seminarul de machine learning?"], rag="corrective")
+    assert t.corrected and not t.cited and "no activity" in t.reply
+
+
+def test_unsupported_claims_are_rooms_teachers_and_days_missing_from_the_sources():
+    cited = [{"room": "DC503", "teacher": "C.d.asociat IOAN Bogdan", "day": "Monday"}]
+    others = cited + [{"room": "L439", "teacher": "Conf. BUFNEA Darius", "day": "Tuesday"}]
+    assert unsupported_claims("Luni, sala DC503, cu Ioan Bogdan.", cited, others) == []
+    assert unsupported_claims("Marti in L439 cu Bufnea.", cited, others) == [
+        "day=Tuesday", "room=L439", "teacher=BUFNEA"]
+    assert unsupported_claims("Este joi in L439.", [], others) == ["day=Thursday", "room=L439"]
+
+
+def test_generated_lookups_are_reproducible_and_unambiguous():
+    from eval.golden import Scenario
+    from eval.lookups import generate
+
+    rows = generate()
+    assert rows == generate() and len(rows) == 30
+    with open("eval/synthetic/lookups.jsonl", encoding="utf-8") as f:  # the committed file is this output
+        assert [json.loads(line) for line in f] == rows
+    for r in rows:
+        acts = Scenario(r, 0).expected_activities()  # raises unless each selector names one activity
+        assert len(acts) == (1 if r["category"] == "lookup" else 0)

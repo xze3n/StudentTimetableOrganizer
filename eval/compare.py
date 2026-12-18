@@ -17,6 +17,10 @@ ROWS = [
     ("Extraction F1", "extraction_f1", "num"),
     ("Subgroup from the message", "subgroup_accuracy", "rate"),
     ("Lookups citing the right records", "citation_accuracy", "rate"),
+    ("Lookup answers with no unsupported claim", "supported_answer_rate", "rate"),
+    ("Lookups that searched a second time", "corrected_rate", "rate"),
+    ("Model calls per lookup", "lookup_llm_calls", "num"),
+    ("Median seconds per lookup", "lookup_median_seconds", "sec"),
     ("Returned schedules that passed validation", "schedule_valid_rate", "rate"),
     ("Median seconds per turn", "median_seconds", "sec"),
     ("Total seconds", "total_seconds", "sec"),
@@ -35,12 +39,16 @@ def fmt(v, kind):
 
 def table(paths: list[str]) -> str:
     reports = [json.loads(Path(p).read_text(encoding="utf-8")) for p in paths]
-    lines = ["| Metric | " + " | ".join(r["model"] for r in reports) + " |",
+    names = [r["model"] + (f" ({r['rag']} RAG)" if "rag" in r else "") for r in reports]
+    lines = ["| Metric | " + " | ".join(names) + " |",
              "|---|" + "---|" * len(reports)]
     for label, key, kind in ROWS:
+        if all(r["summary"].get(key) is None for r in reports):
+            continue
         lines.append(f"| {label} | " + " | ".join(fmt(r["summary"].get(key), kind) for r in reports) + " |")
     return "\n".join(lines)
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
     print(table(sys.argv[1:]))

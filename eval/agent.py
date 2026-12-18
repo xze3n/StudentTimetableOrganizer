@@ -15,7 +15,12 @@ Scores per scenario:
 - citations: lookups cite every expected activity; questions about activities
   that do not exist cite nothing;
 - schedule: a returned schedule passed the validator, and feasibility matches;
+- unsupported: the model's note in a lookup answer names a room, teacher or
+  day that is not in the records it cites (the facts themselves are written
+  by Python from the cited records);
 - latency: seconds per turn and model calls.
+
+``--rag corrective`` runs the corrective RAG variant (Week 12 experiment).
 """
 
 from __future__ import annotations
@@ -23,6 +28,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -89,9 +95,43 @@ def matches(selector: dict, activity: dict) -> bool:
     return all(activity.get(k) == v for k, v in selector.items())
 
 
-async def run_scenario(s, llm: LLM) -> dict:
+DAY_WORDS = {
+    "Monday": ("monday", "luni"), "Tuesday": ("tuesday", "marti"), "Wednesday": ("wednesday", "miercuri"),
+    "Thursday": ("thursday", "joi"), "Friday": ("friday", "vineri"), "Saturday": ("saturday", "sambata"),
+}
+
+
+def _surnames(teacher: str) -> set[str]:
+    return {w for w in re.findall(r"[A-ZĂÂÎȘȚŞŢ-]{3,}", teacher) if not w.endswith(".")}
+
+
+def claims(answer: str, activities) -> set[tuple[str, str]]:
+    """Rooms, teachers and days of this timetable that the answer mentions."""
+    text = normalize(answer)
+    words = set(re.findall(r"[\w/-]+", text))
+    found = set()
+    for a in activities:
+        get = a.get if isinstance(a, dict) else lambda k, a=a: getattr(a, k)
+        if get("room") and normalize(get("room")) in words:
+            found.add(("room", get("room")))
+        for n in _surnames(get("teacher") or ""):
+            if normalize(n) in words:
+                found.add(("teacher", n))
+    for day, names in DAY_WORDS.items():
+        if words & set(names):
+            found.add(("day", day))
+    return found
+
+
+def unsupported_claims(answer: str, cited: list[dict], activities) -> list[str]:
+    """Claims about this timetable that none of the cited records supports."""
+    allowed = claims(" ".join(f"{a['room']} {a['teacher']} {a['day']}" for a in cited), cited) if cited else set()
+    return sorted(f"{k}={v}" for k, v in claims(answer, activities) - allowed)
+
+
+async def run_scenario(s, llm: LLM, rag: str = "basic") -> dict:
     async with server_client() as client:
-        ag = Agent(mcp_caller(client), llm, context=dict(s.context))
+        ag = Agent(mcp_caller(client), llm, context=dict(s.context), rag=rag)
         try:
             t = await ag.turn(s.request)
         except Exception as e:  # a crash counts as a failed scenario, not a failed run
@@ -116,6 +156,11 @@ async def run_scenario(s, llm: LLM) -> dict:
         else:
             row["citations_ok"] = not t.cited
         row["cited"] = [f"{a['course_name']} {a['activity_type']} {a['formation']}" for a in t.cited]
+        if t.tool == "search_timetable":
+            row["note"] = t.answer_note
+            row["unsupported"] = unsupported_claims(t.answer_note, t.cited, s.candidates())
+            row["supported"] = not row["unsupported"]
+            row["corrected"] = t.corrected
     if t.tool == "solve_timetable" and t.result:
         row["solve_status"] = t.result.get("status")
         if t.result.get("status") == "ok":
@@ -146,15 +191,21 @@ def summarize(rows: list[dict]) -> dict:
     p = tp / (tp + fp) if tp + fp else 0.0
     rc = tp / (tp + fn) if tp + fn else 0.0
     secs = sorted(r["seconds"] for r in rows if "seconds" in r)
+    look = [r for r in rows if "supported" in r]
+    look_secs = sorted(r["seconds"] for r in look)
     return {
         "scenarios": len(rows),
         "tool_accuracy": rate("tool_ok"),
         "valid_json_rate": rate("json_ok"),
-        "extraction_precision": round(p, 3),
-        "extraction_recall": round(rc, 3),
-        "extraction_f1": round(2 * p * rc / (p + rc), 3) if p + rc else 0.0,
+        "extraction_precision": round(p, 3) if tp + fp + fn else None,
+        "extraction_recall": round(rc, 3) if tp + fp + fn else None,
+        "extraction_f1": (round(2 * p * rc / (p + rc), 3) if p + rc else 0.0) if tp + fp + fn else None,
         "subgroup_accuracy": rate("subgroup_ok"),
         "citation_accuracy": rate("citations_ok"),
+        "supported_answer_rate": rate("supported"),
+        "corrected_rate": rate("corrected"),
+        "lookup_llm_calls": round(sum(r["llm_calls"] for r in look) / len(look), 2) if look else None,
+        "lookup_median_seconds": look_secs[len(look_secs) // 2] if look_secs else None,
         "schedule_valid_rate": rate("schedule_valid"),
         "feasibility_accuracy": rate("feasible_ok"),
         "median_seconds": secs[len(secs) // 2] if secs else None,
@@ -163,18 +214,20 @@ def summarize(rows: list[dict]) -> dict:
     }
 
 
-async def evaluate(scenarios, llm: LLM, retriever: str) -> dict:
+async def evaluate(scenarios, llm: LLM, retriever: str, rag: str = "basic") -> dict:
     global _toolbox
     _toolbox = Toolbox(TimetableStore(":memory:"), page_getter=saved_pages,
                        retriever_factory=make_retriever_factory(retriever))
     rows = []
     for s in scenarios:
-        row = await run_scenario(s, llm)
+        row = await run_scenario(s, llm, rag)
         rows.append(row)
         flag = "ok " if row.get("tool_ok") else "BAD"
         print(f"{s.id:7} {flag} tool={row.get('tool')} ({row.get('seconds', '-')}s)"
               + (f" F1 items tp={row['tp']} fp={row['fp']} fn={row['fn']}" if "tp" in row else "")
               + (f" citations={row['citations_ok']}" if "citations_ok" in row else "")
+              + (" corrected" if row.get("corrected") else "")
+              + (f" unsupported={row['unsupported']}" if row.get("unsupported") else "")
               + (f" error={row['error']}" if "error" in row else ""), flush=True)
     return {"summary": summarize(rows), "rows": rows}
 
@@ -184,19 +237,29 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("path")
     ap.add_argument("--model", help="LM Studio model id (default: STO_MODEL or the agent default)")
     ap.add_argument("--retriever", choices=["hybrid", "tfidf"], default="hybrid")
+    ap.add_argument("--rag", choices=["basic", "corrective"], default="basic")
     ap.add_argument("--only", nargs="*", help="scenario ids to run")
     ap.add_argument("--out")
+    ap.add_argument("--i-am-week-13", action="store_true", help="allow the one held-out run")
     args = ap.parse_args(argv)
-    if "heldout" in Path(args.path).name and "--i-am-week-13" not in sys.argv:
-        print("The held-out set is run once, on the frozen system, in Week 13.", file=sys.stderr)
-        return 2
+    if "heldout" in Path(args.path).name:
+        if not args.i_am_week_13:
+            print("The held-out set is run once, on the frozen system, in Week 13.", file=sys.stderr)
+            return 2
+        from .freeze import changes, load_frozen
+
+        if diff := changes():
+            print("The app path no longer matches the freeze:\n" + "\n".join(diff), file=sys.stderr)
+            return 2
+        frozen = load_frozen()["settings"]  # the held-out run uses the frozen settings only
+        args.model, args.retriever, args.rag = frozen["chat_model"], frozen["retriever"], frozen["rag"]
     llm = LLM(args.model)
     if not llm.available():
         print(f"Model {llm.model} is not available in LM Studio.", file=sys.stderr)
         return 1
     scenarios = [s for s in load(args.path) if not args.only or s.id in args.only]
-    report = asyncio.run(evaluate(scenarios, llm, args.retriever))
-    report.update(model=llm.model, retriever=args.retriever, files=[args.path],
+    report = asyncio.run(evaluate(scenarios, llm, args.retriever, args.rag))
+    report.update(model=llm.model, retriever=args.retriever, rag=args.rag, files=[args.path],
                   run_at=datetime.now(timezone.utc).isoformat(timespec="seconds"))
     print(json.dumps(report["summary"], indent=2))
     if args.out:
