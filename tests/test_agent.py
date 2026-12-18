@@ -168,3 +168,13 @@ def test_extraction_items_ignore_priority_and_course_case():
     b = {"hard_constraints": [{"type": "refused_alternative", "course": "baze de date", "activity_type": "Laborator", "group": "221"}],
          "preferences": [{"type": "not_before", "time": "10:00", "priority": 1}], "excluded_courses": []}
     assert items(a) == items(b) and len(items(a)) == 2
+
+
+def test_unknown_course_names_are_repaired_and_spelling_made_official():
+    wrong = hard("refused_alternative", course="Algoritmi", activity_type="Laborator", group="221")
+    right = hard("refused_alternative", course="baze de date", activity_type="Laborator", group="221")
+    llm = ScriptedLLM(interp("solve", hard_constraints=[wrong]), interp("solve", hard_constraints=[right]))
+    _, [t] = run(llm, ["221's DB lab teacher said no"])
+    assert t.json_retries == 1 and "not in the student's timetable" in llm.prompts[1][1][-1]["content"]
+    assert t.request["hard_constraints"][0]["course"] == "Baze de date"
+    assert t.result["status"] == "ok"

@@ -25,7 +25,9 @@ from datetime import date
 from pydantic import ValidationError
 
 from .format import activity_line, format_solve, source_line
-from .interpret import SCHEMA, TOOL_FOR_ACTION, build_messages, describe_errors, to_request
+from .interpret import (
+    SCHEMA, TOOL_FOR_ACTION, UnknownCourse, build_messages, describe_errors, official_course_names, to_request,
+)
 from .llm import LLM
 
 ToolCaller = Callable[[str, dict], Awaitable[dict]]
@@ -200,15 +202,22 @@ class Agent:
 
     async def _solve(self, message: str, interp: dict, courses, groups, retries: int) -> Turn:
         ctx = {k: self.context.get(k) for k in ("academic_year", "semester", *CONTEXT_FIELDS, "group", "subgroup")}
+
+        def build(i):
+            return official_course_names(to_request(i, ctx, self.session_hard, self.session_excluded), courses)
+
+        def errors(e: Exception) -> str:
+            return describe_errors(e) if isinstance(e, ValidationError) else str(e)
+
         try:
-            req = to_request(interp, ctx, self.session_hard, self.session_excluded)
-        except ValidationError as e:
+            req = build(interp)
+        except (ValidationError, UnknownCourse) as e:
             retries += 1
-            interp = self._interpret(message, courses, groups, repair=(interp, describe_errors(e)))
+            interp = self._interpret(message, courses, groups, repair=(interp, errors(e)))
             try:
-                req = to_request(interp, ctx, self.session_hard, self.session_excluded)
-            except ValidationError as e2:
-                return Turn("I could not turn that into a valid request (" + describe_errors(e2)
+                req = build(interp)
+            except (ValidationError, UnknownCourse) as e2:
+                return Turn("I could not turn that into a valid request (" + errors(e2)
                             + "). Could you say it differently?", "clarify", "none", interpretation=interp,
                             json_retries=retries)
         request = req.model_dump(by_alias=True, exclude_none=True)

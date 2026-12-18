@@ -105,6 +105,7 @@ solve:
 - When a student asks to move one class because of its time, express the reason as a constraint on that time (e.g. "the lab at 8 on Monday is too early" -> not_before 10:00 on Monday), not as a choice of group.
 - excluded_courses: official names of courses the student says they do not take (e.g. optional courses they did not choose).
 - Times are whole hours "HH:00". Unused fields are null. Use [] when there is nothing.
+- Course names in the answer must come from the official list below. The examples that follow use made-up courses.
 """
 
 EXAMPLES = [
@@ -183,3 +184,34 @@ def to_request(interp: dict, context: dict, session_hard: list[dict], session_ex
 
 def describe_errors(e: ValidationError) -> str:
     return "; ".join(f"{'.'.join(map(str, err['loc']))}: {err['msg']}" for err in e.errors())
+
+
+class UnknownCourse(ValueError):
+    """A course name in the request that is not in the student's timetable."""
+
+
+def official_course_names(request: TimetableRequest, courses: list[str] | None) -> TimetableRequest:
+    """Replace course names by their official spelling; unknown names raise UnknownCourse."""
+    if not courses:
+        return request
+    from ingest.matching import normalize
+
+    by_key = {normalize(c): c for c in courses}
+    unknown = []
+
+    def official(name: str) -> str:
+        if normalize(name) not in by_key:
+            unknown.append(name)
+            return name
+        return by_key[normalize(name)]
+
+    for c in request.hard_constraints:
+        if c.type == "refused_alternative":
+            c.course = official(c.course)
+    request.excluded_courses = [official(c) for c in request.excluded_courses]
+    if unknown:
+        raise UnknownCourse(
+            "these courses are not in the student's timetable: " + ", ".join(repr(u) for u in unknown)
+            + "; use only official course names from the list"
+        )
+    return request
