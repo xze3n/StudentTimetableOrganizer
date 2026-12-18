@@ -194,7 +194,7 @@ sequenceDiagram
 ```mermaid
 flowchart LR
     Student([Student]) --> CLI["Command-line chat"]
-    CLI --> Agent["Simple Python agent<br/>Qwen 3.5 9B via LM Studio"]
+    CLI --> Agent["Simple Python agent<br/>Qwen 3.5 4B via LM Studio"]
     Agent <-->|"stdio / MCP"| MCP["Python MCP server"]
     MCP --> Fetch["Fetch requested semester<br/>and parse HTML"]
     UBB["Official UBB timetable pages"] --> Fetch
@@ -360,7 +360,7 @@ The solver reads all eligible activities directly from SQLite. The top-3 limit a
 
 | Role | Choice | Reason |
 |---|---|---|
-| Language and tool-calling model | **Qwen 3.5 9B**, run locally through LM Studio | Reliable JSON output and tool calling, good Romanian support, and it runs on all of our laptops. We have all been using it since the first lab, which gives us a common baseline. |
+| Language and tool-calling model | **Qwen 3.5 4B**, run locally through LM Studio (chosen in Week 11 from three candidates; see below) | Correct tool choice and grounded, cited answers on all development scenarios, valid structured output every time, and about 25 s per turn on a laptop CPU. |
 | Timetable embeddings | **Nomic `text-embedding-nomic-embed-text-v1.5`**, through LM Studio | Small, local, and already part of our RAG setup from the lab. |
 
 We do not assume Qwen is the best model for this task; we will measure constraint extraction, tool selection, grounded answers and latency on the golden scenarios. Schedule correctness comes from the solver and the validator, not from the language model, which never creates or certifies timetable facts.
@@ -371,13 +371,30 @@ The language model has a narrow job: turn a request into validated JSON, pick a 
 
 | Candidate | Why we consider it |
 |---|---|
-| Qwen 3.5 9B | Our default: strong JSON and tool calling, handles Romanian. |
+| Qwen 3.5 9B | Our starting default before the comparison: strong JSON and tool calling, handles Romanian. |
 | Qwen 3.5 4B (or the nearest smaller Qwen) | Same family and prompt format; shows whether half the size keeps extraction quality at lower latency. |
 | Llama 3.2 3B Instruct | A different family and very fast on laptops; shows whether a very small model is enough with few-shot prompts. |
 
 We will judge them on valid-JSON rate, constraint-extraction F1, correct tool and arguments, Romanian/English handling, and latency on our laptops. **Decision rule:** we pick the smallest model whose extraction F1 is within 5 points of the best one.
 
-Our prompts use few-shot examples of request → structured JSON, taken from the development set only. We do not plan to fine-tune by default. If the best model stays below 0.85 extraction F1 after prompt work, we will LoRA-tune the chosen model on synthetic request → JSON pairs generated from the snapshot (never from held-out scenarios).
+Our prompts use two few-shot examples of request → structured JSON with made-up courses, so they share nothing with the golden set. We do not plan to fine-tune by default. If the best model stays below 0.85 extraction F1 after prompt work, we will LoRA-tune the chosen model on synthetic request → JSON pairs generated from the snapshot (never from held-out scenarios).
+
+### Week 11 result and choice
+
+We ran all three candidates through the full agent (interpretation, MCP tools, answers) on the 10 development scenarios, with the same prompts, the frozen snapshot and hybrid retrieval, on a laptop CPU (`python -m eval.agent`, results in `docs/results/agent-dev-*.json`):
+
+| Dev set (10 scenarios) | Qwen 3.5 4B | Llama 3.2 3B Instruct | Qwen 3.5 9B |
+|---|---|---|---|
+| Correct tool | 100% | 80% | 90% |
+| Valid structured output on the first try | 100% | 100% | 100% |
+| Extraction precision / recall / F1 | 0.71 / 0.71 / 0.71 | 0.25 / 0.14 / 0.18 | 1.00 / 0.71 / 0.83 |
+| Lookups citing the right records | 100% | 60% | 60% |
+| Returned schedules that passed validation | 100% | 100% | 100% |
+| Median seconds per turn | 25 | 18 | 62 |
+
+**We chose Qwen 3.5 4B.** Our decision rule looked only at extraction F1 and would have picked the 9B, but on the development set F1 rests on 4 scenarios and 7 constraints. Both Qwen models found the same 5 of the 7. The 4B wrote two wrong constraints where the 9B wrote none, and that is the whole difference. On every other criterion we listed above, the 4B was better. The 9B picked the wrong tool once, and two of its lookup answers were wrong: it gave the wrong day for a lab and missed two Friday seminars. The 4B was also 2.5 times faster. Llama 3.2 3B often treated scheduling requests as lookups and extracted few constraints.
+
+Extraction F1 is below the 0.85 we set for considering fine-tuning. In Week 12 we work on the prompt with the development scenarios. We will decide on LoRA only if F1 is still low on a larger set of synthetic requests, because 7 constraints are too few to justify fine-tuning.
 
 ## 8. Experiments and evaluation
 
