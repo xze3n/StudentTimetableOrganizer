@@ -43,7 +43,7 @@ def fetch_timetable(
     """Load the official timetable of one specialization, language and study year (all groups).
 
     academic_year like "2026-2027"; semester 1 or 2. Uses the local cache unless refresh is true.
-    Returns the snapshot ID, source URL, fetch time, record count and cache status.
+    Returns the snapshot ID, source URL, fetch time, record count, cache status, groups and course names.
     """
     return toolbox().fetch_timetable(academic_year, semester, specialization, teaching_language, study_year, refresh)
 
@@ -51,17 +51,17 @@ def fetch_timetable(
 @mcp.tool()
 def search_timetable(
     question: str, academic_year: str, semester: int, specialization: str, teaching_language: str,
-    study_year: int, group: str | None = None, course: str | None = None,
+    study_year: int, group: str | None = None, subgroup: str | None = None, course: str | None = None,
     activity_type: str | None = None, day: str | None = None, teacher: str | None = None,
 ) -> dict[str, Any]:
     """Answer a timetable question with cited official records.
 
-    Optional exact filters: group (e.g. "211"), course, activity_type (Curs/Seminar/Laborator),
+    Optional exact filters: group (e.g. "211"), subgroup ("1"/"2", hides the other half-group's labs), course, activity_type (Curs/Seminar/Laborator),
     day (English name) and teacher. With a question, returns the top 3 matching records;
     with filters only, returns every match.
     """
     return toolbox().search_timetable(
-        question, academic_year, semester, specialization, teaching_language, study_year, group,
+        question, academic_year, semester, specialization, teaching_language, study_year, group, subgroup,
         course=course, activity_type=activity_type, day=day, teacher=teacher,
     )
 

@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-03T10:29:05+00:00",
+  "run_at": "2026-12-18T11:55:29+00:00",
   "files": [
     "eval/golden/dev.jsonl"
   ],
@@ -26,7 +26,7 @@
   "rows": [
     {
       "id": "dev-01",
-      "request": "cand e cursul de algebra si in ce sala?",
+      "request": "cand e cursul la algebra si in ce sala?",
       "ranks": {
         "tfidf": 4,
         "vector": 1,
@@ -53,7 +53,7 @@
     },
     {
       "id": "dev-06",
-      "request": "I'm in 222/2 and the DB lab on monday ends at 8pm, too late for my bus. Can I go with 222/1 at 16 instead?",
+      "request": "I'm in 222/2 and the DB lab on monday ends at 8pm, too late for my bus. Can I go with 222/1 at 16 instead or not?",
       "ranks": {
         "tfidf": 1,
         "vector": 1,
@@ -62,7 +62,7 @@
     },
     {
       "id": "dev-07",
-      "request": "the FP lab teacher from 911/2 said no to me joining, I'm 911/1. any other option so I don't have FP lab tuesday 10-12?",
+      "request": "the FP lab teacher from 911/2 said no to me joining, I'm 911/1. any other option so I don't have FP lab on tuesday 10-12?",
       "ranks": {
         "tfidf": 3,
         "vector": 2,
@@ -71,7 +71,7 @@
     },
     {
       "id": "dev-08",
-      "request": "vineri la 8 avem stat sau pfl? ca nu mai stiu",
+      "request": "vineri la 8 avem stat sau plf? ca nu mai stiu",
       "ranks": {
         "tfidf": 1,
         "vector": 1,

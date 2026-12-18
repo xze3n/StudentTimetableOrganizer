@@ -156,6 +156,7 @@ class Toolbox:
             return {**out, "source_url": res.source_url}
         out.update(_snapshot_info(res.snapshot))
         out["groups"] = sorted({a.group for a in res.activities if a.group})
+        out["courses"] = sorted({a.course_name for a in res.activities})
         if res.diff is not None:
             out["diff"] = res.diff.summary()
         if res.error:
@@ -165,7 +166,7 @@ class Toolbox:
     @_serialized
     def search_timetable(
         self, question: str, academic_year: str, semester: int, specialization: str,
-        teaching_language: str, study_year: int, group: str | None = None, *,
+        teaching_language: str, study_year: int, group: str | None = None, subgroup: str | None = None, *,
         course: str | None = None, activity_type: str | None = None, day: str | None = None,
         teacher: str | None = None,
     ) -> dict:
@@ -182,6 +183,7 @@ class Toolbox:
         def keep(a: Activity) -> bool:
             return (
                 in_group(a, group)
+                and (subgroup is None or a.subgroup is None or a.subgroup == subgroup)
                 and (course is None or normalize(course) in normalize(a.course_name))
                 and (activity_type is None or a.activity_type == activity_type)
                 and (day is None or a.day == day)

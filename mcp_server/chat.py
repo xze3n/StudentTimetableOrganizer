@@ -1,11 +1,12 @@
-"""Command-line chat loop that talks to the MCP server over stdio.
+"""Command-line chat with the timetable assistant, over the MCP server (stdio).
 
     python -m mcp_server.chat
+    python -m mcp_server.chat --context 2026-2027 1 Informatica romana 2 221 2
 
-This first version has no language model: a plain message is sent to
-search_timetable, and commands call the other tools. In Week 11 Qwen takes
-over turning messages into tool calls and structured requests; the loop, the
-MCP connection and the tool contracts stay the same.
+Plain messages go to the agent: the local model (LM Studio, ``STO_MODEL``)
+turns them into tool calls and structured requests, Python validates them,
+and the MCP tools answer from the official timetable. Without a loaded model
+the loop still works, sending messages straight to search_timetable.
 
 Commands:
     /context 2026-2027 1 Informatica romana 2 211 [2]   set the student context
@@ -17,6 +18,7 @@ Commands:
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import json
 import os
@@ -28,11 +30,16 @@ from typing import Any
 from mcp.client.session import ClientSession
 from mcp.client.stdio import StdioServerParameters, get_default_environment, stdio_client
 
+from agent.agent import Agent, mcp_caller
+from agent.format import format_search, format_solve, format_validation
+from agent.llm import LLM
+
 
 class Chat:
-    def __init__(self, session: ClientSession):
+    def __init__(self, session: ClientSession, agent: Agent | None = None):
         self.session = session
-        self.context: dict[str, Any] | None = None
+        self.agent = agent
+        self.context: dict[str, Any] | None = agent.context if agent else None
         self.last_ids: list[str] = []
 
     async def call(self, tool: str, **args) -> dict:
@@ -46,6 +53,9 @@ class Chat:
         except json.JSONDecodeError:
             return {"status": "error", "message": text}
 
+    def _has_context(self) -> bool:
+        return bool(self.context) and all(self.context.get(k) for k in ("specialization", "teaching_language", "study_year"))
+
     def _ctx_args(self) -> dict:
         c = self.context
         return {k: c[k] for k in ("academic_year", "semester", "specialization", "teaching_language", "study_year")}
@@ -54,7 +64,12 @@ class Chat:
         if not line.strip():
             return ""
         if not line.startswith("/"):
-            if self.context is None:
+            if self.agent is not None:
+                turn = await self.agent.turn(line)
+                if turn.result and turn.result.get("activity_ids"):
+                    self.last_ids = turn.result["activity_ids"]
+                return turn.reply
+            if not self._has_context():
                 return "Set your context first, e.g. /context 2026-2027 1 Informatica romana 2 211 2"
             r = await self.call("search_timetable", question=line, group=self.context.get("group"), **self._ctx_args())
             return format_search(r)
@@ -65,13 +80,14 @@ class Chat:
             if len(args) < 6:
                 return "Usage: /context <year> <semester> <specialization> <language> <study year> <group> [subgroup]"
             year, sem, spec, lang, sy, group, *sub = args
-            self.context = {
+            self.context = self.context if self.context is not None else {}
+            self.context.update({
                 "academic_year": year, "semester": int(sem), "specialization": spec,
                 "teaching_language": lang, "study_year": int(sy), "group": group,
                 "subgroup": sub[0] if sub else None,
-            }
+            })
             return f"Context set: {spec} ({lang}), year {sy}, group {group}{'/' + sub[0] if sub else ''}."
-        if self.context is None:
+        if not self._has_context():
             return "Set your context first with /context."
         if cmd == "/fetch":
             r = await self.call("fetch_timetable", refresh=args[:1] == ["refresh"], **self._ctx_args())
@@ -94,60 +110,24 @@ class Chat:
         return f"Unknown command {cmd}."
 
 
-def _act(a: dict) -> str:
-    weeks = "" if a["week_pattern"] == "all" else f", {a['week_pattern']} weeks"
-    return (f"{a['day']} {a['start_time']}-{a['end_time']}{weeks}: {a['course_name']} "
-            f"({a['activity_type']}, {a['formation']}), room {a['room']}, {a['teacher']}")
-
-
-def format_search(r: dict) -> str:
-    if r.get("status") != "ok":
-        return r.get("message", json.dumps(r))
-    if not r["results"]:
-        return "I found nothing matching that in the official timetable."
-    lines = [_act(a) for a in r["results"]]
-    lines.append(f"Source: {r['source_url']} (snapshot {r['snapshot_id']}, fetched {r['fetched_at']})")
-    return "\n".join(lines)
-
-
-def format_validation(r: dict) -> str:
-    if r.get("status") not in ("ok",):
-        return json.dumps(r, indent=2, ensure_ascii=False)
-    if r["valid"]:
-        return f"Valid against snapshot {r['snapshot_id']}."
-    return "Not valid:\n" + "\n".join(f"- {v}" for v in r["violations"])
-
-
-def format_solve(r: dict) -> str:
-    status = r.get("status")
-    if status == "infeasible":
-        return "No timetable satisfies all the hard constraints:\n" + "\n".join(f"- {c}" for c in r["conflicts"])
-    if status == "unverified":
-        return "I built a schedule but could not verify it, so I am not showing it:\n" + format_validation(r["validation"])
-    if status != "ok":
-        return json.dumps(r, indent=2, ensure_ascii=False)
-    order = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
-    acts = sorted(r["activities"], key=lambda a: (order.index(a["day"]), a["start_time"]))
-    lines = [_act(a) for a in acts]
-    for ch in r["changes"]:
-        lines.append(f"Changed: {ch['from']} -> {ch['to']}")
-    for p in r["preferences"]:
-        pref = {k: v for k, v in p["preference"].items() if v is not None}
-        n = p["violations"]
-        lines.append(f"Preference {pref}: {'kept' if n == 0 else f'missed {n} time(s)'}")
-    lines.append(f"Validated against snapshot {r['snapshot_id']} ({r['source_url']}).")
-    return "\n".join(lines)
-
-
-async def run(server_cmd: list[str]) -> None:
+async def run(server_cmd: list[str], context: dict | None = None, use_llm: bool = True) -> None:
     # The stdio client only passes a few safe variables on; forward our settings too.
     env = {**get_default_environment(), **{k: v for k, v in os.environ.items() if k.startswith("STO_")}}
     params = StdioServerParameters(command=server_cmd[0], args=server_cmd[1:], env=env)
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
-            chat = Chat(session)
-            print("Student Timetable Organizer. /context to start, /quit to exit.")
+            agent = None
+            if use_llm:
+                llm = LLM()
+                if llm.available():
+                    agent = Agent(mcp_caller(session), llm, context=context)
+                else:
+                    print(f"Model {llm.model} is not loaded in LM Studio; plain messages go to search only.")
+            chat = Chat(session, agent)
+            if agent is None and context:
+                chat.context = dict(context)
+            print("Student Timetable Organizer. Ask about your timetable, or /quit to exit.")
             while True:
                 try:
                     line = await asyncio.to_thread(input, "> ")
@@ -162,8 +142,20 @@ async def run(server_cmd: list[str]) -> None:
                 print(reply)
 
 
-def main() -> None:
-    asyncio.run(run([sys.executable, "-m", "mcp_server.server"]))
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description="Chat with the timetable assistant.")
+    ap.add_argument("--context", nargs="+", metavar="FIELD",
+                    help="year semester specialization language study_year [group [subgroup]]")
+    ap.add_argument("--no-llm", action="store_true", help="do not use the language model")
+    args = ap.parse_args(argv)
+    context = None
+    if args.context:
+        keys = ["academic_year", "semester", "specialization", "teaching_language", "study_year", "group", "subgroup"]
+        context = dict(zip(keys, args.context))
+        for k in ("semester", "study_year"):
+            if k in context:
+                context[k] = int(context[k])
+    asyncio.run(run([sys.executable, "-m", "mcp_server.server"], context, use_llm=not args.no_llm))
 
 
 if __name__ == "__main__":
