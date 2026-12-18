@@ -275,11 +275,73 @@ Qwen interprets the student's messages and explains the results. Around it, the 
 1. checks that the student's context is complete;
 2. decides when to ask a clarifying question (unclear wording, or hard constraint vs. preference);
 3. validates Qwen's structured output;
-4. chooses which MCP tool to call: a lookup goes to `search_timetable`, a scheduling request to `solve_timetable` followed by `validate_timetable`, and an unknown or stale semester to `fetch_timetable` first;
+4. chooses which MCP tool to call: a lookup goes to `search_timetable`, a scheduling request to `solve_timetable` (which runs the validator before it returns; `validate_timetable` checks any other proposed schedule), and a request to reload the timetable to `fetch_timetable`. Once the context is known, every turn starts with `fetch_timetable`, which reads the cached snapshot and gives Qwen the official course and group names;
 5. presents search results only together with their timetable evidence;
 6. presents a proposed schedule only after validation succeeds.
 
 In the first version we use a simple Python request/tool loop with a command-line chat. We do not use LangGraph and we do not store long-term student profiles: context and refusals last for the current conversation only.
+
+### 6.3 Workflow: one request from input to response
+
+Every message goes through the same decisions. Qwen only interprets the message and words the answer; Python makes every check and calls the tools.
+
+```mermaid
+flowchart TD
+    In([Student message]) --> Ctx0{"Specialization, language<br/>and year known?"}
+    Ctx0 -- yes --> Fetch["MCP fetch_timetable<br/>cached snapshot: course and group names"]
+    Ctx0 -- no --> Interp
+    Fetch --> Interp["Qwen: structured interpretation<br/>action, context, constraints, search hints"]
+    Interp --> Json{"Valid JSON<br/>for the schema?"}
+    Json -- "no, after one retry" --> Sorry([Ask the student to rephrase])
+    Json -- yes --> Act{"Action"}
+    Act -- "clarify / reject" --> Ask([Ask a clarifying question<br/>or explain the refusal])
+    Act -- "search / solve / refresh" --> Ctx{"Context complete?<br/>solving also needs the group"}
+    Ctx -- no --> AskCtx([Ask for the missing fields])
+    Ctx -- yes --> Which{"Which tool"}
+    Which -- search --> Search["MCP search_timetable<br/>exact filters, then top 3 hybrid"]
+    Search --> Answer["Qwen answers only from the<br/>numbered records and cites them"]
+    Answer --> Cite([Answer + cited records +<br/>source URL and snapshot])
+    Which -- solve --> Req{"Request passes the<br/>pydantic schema?"}
+    Req -- "no: show Qwen its answer<br/>and the errors, retry once" --> Req
+    Req -- "still no" --> AskFix([Ask the student to rephrase])
+    Req -- yes --> Solve["MCP solve_timetable<br/>CP-SAT over all eligible SQLite records"]
+    Solve --> Feas{"Feasible?"}
+    Feas -- no --> Why([Explain the conflicting constraints<br/>and ask what can change])
+    Feas -- yes --> Val{"Independent validator<br/>accepts it?"}
+    Val -- no --> Unv([Say the schedule could not be verified])
+    Val -- yes --> Show([Schedule + group changes, marked as<br/>alternatives, not approvals + snapshot])
+    Which -- refresh --> Refresh["MCP fetch_timetable(refresh)<br/>new snapshot + diff"] --> Diff([Report what changed])
+```
+
+The trace below is a real run of development scenario dev-04 with Qwen 3.5 4B, on the frozen snapshot.
+
+```mermaid
+sequenceDiagram
+    actor S as Student (Informatica, romana, year 1, group 211)
+    participant A as Python agent
+    participant Q as Qwen (LM Studio)
+    participant M as MCP server
+    participant DB as SQLite snapshot
+    participant C as CP-SAT solver
+    participant V as Validator
+
+    S->>A: "I work on Monday evenings so I can't attend classes after 18:00<br/>on Mondays. Also I'd rather not start before 10 if possible."
+    A->>A: Context known (specialization, language, year, group)
+    A->>M: fetch_timetable(2026-2027, 1, Informatica, romana, 1)
+    M->>DB: Active snapshot for I1 (cached, no network)
+    M-->>A: snapshot ID, source URL, groups 211-216, course names
+    A->>Q: Message + rules + official course names
+    Q-->>A: action "solve", hard: unavailable Monday 18:00-24:00,<br/>preference: not_before 10:00 (priority 1)
+    A->>A: Build TimetableRequest, pydantic validation passes
+    A->>M: solve_timetable(request)
+    M->>DB: All I1 activities of the snapshot
+    M->>C: Bundles for every group + constraints + weighted preferences
+    C-->>M: Optimal schedule: 3 seminars/labs moved to other groups
+    M->>V: Proposed activity IDs + request
+    V-->>M: valid, no violations, snapshot ID
+    M-->>A: Schedule, changes, preference report, validation
+    A-->>S: Timetable by day, the 3 changes (alternatives, not approvals),<br/>"not before 10" missed twice (fixed 08:00 lectures), snapshot and source
+```
 
 ### 6.2 MCP tool contracts
 
