@@ -7,10 +7,30 @@ import json
 DAY_ORDER = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
 
 
-def activity_line(a: dict) -> str:
+DAY_RO = {"Monday": "luni", "Tuesday": "marti", "Wednesday": "miercuri", "Thursday": "joi",
+          "Friday": "vineri", "Saturday": "sambata"}
+
+
+def activity_line(a: dict, romanian_day: bool = False) -> str:
+    """One record as text; ``romanian_day`` adds the Romanian day name for the answer step."""
     weeks = "" if a["week_pattern"] == "all" else f", {a['week_pattern']} weeks"
-    return (f"{a['day']} {a['start_time']}-{a['end_time']}{weeks}: {a['course_name']} "
+    day = f"{a['day']} ({DAY_RO[a['day']]})" if romanian_day and a["day"] in DAY_RO else a["day"]
+    return (f"{day} {a['start_time']}-{a['end_time']}{weeks}: {a['course_name']} "
             f"({a['activity_type']}, {a['formation']}), room {a['room']}, {a['teacher']}")
+
+
+WEEKS_RO = {"odd": "săptămâni impare (sapt. 1)", "even": "săptămâni pare (sapt. 2)"}
+DAY_RO_TITLE = {"Monday": "Luni", "Tuesday": "Marți", "Wednesday": "Miercuri", "Thursday": "Joi",
+                "Friday": "Vineri", "Saturday": "Sâmbătă"}
+
+
+def answer_line(a: dict, lang: str = "en") -> str:
+    """One cited record, shown to the student in their language."""
+    if lang != "ro":
+        return activity_line(a)
+    weeks = "" if a["week_pattern"] == "all" else f", {WEEKS_RO.get(a['week_pattern'], a['week_pattern'])}"
+    return (f"{DAY_RO_TITLE.get(a['day'], a['day'])} {a['start_time']}-{a['end_time']}{weeks}: {a['course_name']} "
+            f"({a['activity_type']}, {a['formation']}), sala {a['room']}, {a['teacher']}")
 
 
 def source_line(r: dict) -> str:

@@ -9,7 +9,11 @@ One turn:
 4. Call the MCP tool: search_timetable, solve_timetable (validated) or
    fetch_timetable.
 5. Lookups are answered by the model from the retrieved records only, with
-   numbered citations; schedules are formatted by Python.
+   numbered citations: the model picks the records, Python writes their day,
+   time, room and teacher; schedules are formatted by Python. With
+   ``rag="corrective"`` the model also judges whether the records answer the
+   question; if not, it rewrites the query and the agent searches once more
+   without the exact filters before answering (the Week 12 experiment).
 
 Context, refusals and excluded courses last for the current conversation only.
 """
@@ -24,7 +28,7 @@ from datetime import date
 
 from pydantic import ValidationError
 
-from .format import activity_line, format_solve, source_line
+from .format import activity_line, answer_line, format_solve, source_line
 from .interpret import (
     SCHEMA, TOOL_FOR_ACTION, UnknownCourse, build_messages, describe_errors, official_course_names, to_request,
 )
@@ -41,17 +45,32 @@ FIELD_NAMES = {
 
 ANSWER_SCHEMA = {
     "type": "object",
-    "properties": {"answer": {"type": "string"}, "cited": {"type": "array", "items": {"type": "integer"}}},
-    "required": ["answer", "cited"],
+    "properties": {
+        "language": {"type": "string", "enum": ["ro", "en"]},
+        "cited": {"type": "array", "items": {"type": "integer"}},
+        "note": {"type": "string"},
+    },
+    "required": ["language", "cited", "note"],
     "additionalProperties": False,
 }
-ANSWER_SYSTEM = """You answer a student's question about the official UBB timetable using ONLY the numbered records below.
-- Answer in the student's language (Romanian or English), briefly.
-- Use the exact day, time, room and teacher from the records. "odd weeks" = sapt. 1, "even weeks" = sapt. 2; if two activities share a slot in alternating weeks, explain the alternation.
-- "cited" lists the numbers of the records your answer uses.
-- If none of the records answers the question (for example the course does not exist), say that the timetable has no such activity and cite nothing. Never guess or use the closest match.
+ANSWER_SYSTEM = """A student asks about the official UBB timetable. Choose which of the numbered records below answer the question.
+- "cited": the numbers of the records that answer it. If two activities share a slot in alternating weeks, cite both.
+- If none of the records is the activity the student asks about (for example the course is not in their timetable), cite nothing. Never use the closest match.
+- "language": "ro" if the student writes in Romanian, else "en".
+- "note": at most one short sentence in the student's language, only for what the records do not say by themselves (for example that the two seminars alternate: odd weeks = sapt. 1, even weeks = sapt. 2), or that the timetable has no such activity. Otherwise "". Never write days, times, rooms or teachers in the note: the records are shown to the student as they are.
 - Never say that a teacher approved a change.
 """
+GRADE_SCHEMA = {
+    "type": "object",
+    "properties": {**ANSWER_SCHEMA["properties"], "sufficient": {"type": "boolean"}, "better_query": {"type": "string"}},
+    "required": ["sufficient", "language", "cited", "note", "better_query"],
+    "additionalProperties": False,
+}
+GRADE_RULES = """- "sufficient" is true only if the records contain the activity the student asks about. If it is false, "better_query" is a new short search query for the official timetable (official course name in Romanian, activity type Curs/Seminar/Laborator, group), and "cited" may be empty.
+"""
+NOT_FOUND = {"ro": "Orarul oficial nu are o activitate care să răspundă la această întrebare.",
+             "en": "The official timetable has no activity that answers this question."}
+RAG_MODES = ("basic", "corrective")
 
 
 def current_semester(today: date | None = None) -> tuple[str, int]:
@@ -74,10 +93,16 @@ class Turn:
     json_retries: int = 0
     llm_calls: int = 0
     seconds: float = 0.0
+    corrected: bool = False  # corrective RAG searched a second time
+    answer_note: str = ""  # the only text of a lookup answer written by the model
 
 
 class Agent:
-    def __init__(self, tools: ToolCaller, llm: LLM | None = None, context: dict | None = None):
+    def __init__(self, tools: ToolCaller, llm: LLM | None = None, context: dict | None = None,
+                 rag: str = "basic"):
+        if rag not in RAG_MODES:
+            raise ValueError(f"rag must be one of {RAG_MODES}")
+        self.rag = rag
         self.tools = tools
         self.llm = llm or LLM()
         year, sem = current_semester()
@@ -177,28 +202,46 @@ class Agent:
         course = interp.get("course")
         if course and courses and course not in courses:
             course = None  # only official names are used as exact filters
+        where = {**self._ctx_args(), "group": self.context.get("group"), "subgroup": self.context.get("subgroup")}
         r = await self._call(
-            "search_timetable", question=interp.get("question") or message, **self._ctx_args(),
-            group=self.context.get("group"), subgroup=self.context.get("subgroup"),
+            "search_timetable", question=interp.get("question") or message, **where,
             course=course, activity_type=interp.get("activity_type"), day=interp.get("day"),
         )
         if r.get("status") != "ok":
             msg = r.get("message") or "; ".join(e["message"] for e in r.get("errors", []))
             return Turn(msg, "search", "search_timetable", interpretation=interp, result=r, json_retries=retries)
         records = r["results"][:12]
-        numbered = "\n".join(f"[{i}] {activity_line(a)}" for i, a in enumerate(records, 1)) or "(no records)"
-        ans = self.llm.json(
-            [{"role": "system", "content": ANSWER_SYSTEM},
-             {"role": "user", "content": f"Records:\n{numbered}\n\nStudent's question: {message}"}],
-            ANSWER_SCHEMA, name="answer",
-        )
+        corrected = False
+        if self.rag == "basic":
+            ans = self._answer(message, records, ANSWER_SCHEMA, ANSWER_SYSTEM)
+        else:
+            ans = self._answer(message, records, GRADE_SCHEMA, ANSWER_SYSTEM + GRADE_RULES)
+            if not ans["sufficient"] or not ans["cited"]:
+                corrected = True  # one retry: rewritten query, no exact filters, then answer again
+                r2 = await self._call("search_timetable", question=ans["better_query"] or message, **where)
+                seen = {a["activity_id"] for a in records}
+                records += [a for a in r2.get("results", []) if a["activity_id"] not in seen]
+                ans = self._answer(message, records, ANSWER_SCHEMA, ANSWER_SYSTEM)
         cited = [records[i - 1] for i in dict.fromkeys(ans["cited"]) if 1 <= i <= len(records)]
-        reply = ans["answer"].strip()
-        if cited:
-            reply += "\n\nSources:\n" + "\n".join(f"[{i}] {activity_line(a)}" for i, a in enumerate(cited, 1))
-            reply += "\nOfficial timetable: " + source_line(r)
+        lang = ans["language"] if ans["language"] in NOT_FOUND else "en"
+        note = ans["note"].strip()
+        if not cited:
+            reply = NOT_FOUND[lang]
+        else:  # the facts come from the cited records, never from the model's wording
+            lines = "\n".join(f"[{i}] {answer_line(a, lang)}" for i, a in enumerate(cited, 1))
+            label = "Orar oficial" if lang == "ro" else "Official timetable"
+            reply = (note + "\n\n" if note else "") + lines + f"\n{label}: " + source_line(r)
         return Turn(reply, "search", "search_timetable", interpretation=interp, cited=cited, result=r,
-                    json_retries=retries)
+                    json_retries=retries, corrected=corrected, answer_note=note)
+
+    def _answer(self, message: str, records: list[dict], schema: dict, system: str) -> dict:
+        numbered = "\n".join(f"[{i}] {activity_line(a, romanian_day=True)}"
+                             for i, a in enumerate(records, 1)) or "(no records)"
+        return self.llm.json(
+            [{"role": "system", "content": system},
+             {"role": "user", "content": f"Records:\n{numbered}\n\nStudent's question: {message}"}],
+            schema, name="answer",
+        )
 
     async def _solve(self, message: str, interp: dict, courses, groups, retries: int) -> Turn:
         ctx = {k: self.context.get(k) for k in ("academic_year", "semester", *CONTEXT_FIELDS, "group", "subgroup")}
