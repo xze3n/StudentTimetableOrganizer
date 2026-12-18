@@ -8,7 +8,7 @@ import time
 from dataclasses import dataclass, field
 
 LM_STUDIO_URL = "http://localhost:1234/v1"
-DEFAULT_MODEL = "qwen/qwen3.5-9b"
+DEFAULT_MODEL = "qwen3.5-4b"  # chosen in Week 11 (docs/notes/week11-agent.md)
 
 
 @dataclass
